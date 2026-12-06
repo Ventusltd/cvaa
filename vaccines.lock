@@ -56,5 +56,7 @@
   "202612060150-working-tree-is-not-memory.md": "4f3f4a9826d35ca1565f9ba93c20572432ce7e3f8f663c4ada64a01c259efff8",
   "202612060151-grid-first-for-agents.md": "2afc4d7e3a875fb76c0f930f93cd2c1ac2c60f0a71857f18eb7b46682b628af9",
   "202612060152-live-means-read-back.md": "2d7126134525f2e70349ff87a46dc62ce06c2e222983b715b8703d65b31b8874",
-  "202612060153-unknown-never-zero-in-records.md": "b2251fdf6b150e719f73a8a218990026a454a1ff0ac49a85307fe60cff8434b2"
+  "202612060153-unknown-never-zero-in-records.md": "b2251fdf6b150e719f73a8a218990026a454a1ff0ac49a85307fe60cff8434b2",
+  "202612062124-browser-tests-wait-on-condition.md": "0e2417e108b4d734dc955a3194f6bd31c01b6ee8f05399e74e56a77461fb0cf9",
+  "202612062125-gesture-gaps-in-milliseconds.md": "04138d25c07c10ac4ce27f33d52bfdb3e481c1ac9eceeb901914ed2bb196e689"
 }

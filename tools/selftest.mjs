@@ -194,6 +194,9 @@ const DISEASED = {
   'grid-first-for-agents': r => w(r, 'SESSIONS/s/PLAN.md', '# plan\n1. New ticker module.\n2. Advisor: the Earth radius is wrong.\n'),
   'live-means-read-back': r => w(r, 'SESSIONS/s/CONTINUITY.md', '- main abc1234, live abc1234\n'),
   'unknown-never-zero-in-records': r => w(r, 'SESSIONS/s/RELAY-LOG.md', '- relay round: 0 messages\n'),
+  // VACCINE-5 lane C3: a Playwright test that sleeps, and A4's double tap spaced by frames drawn.
+  'browser-tests-wait-on-condition': r => w(r, 'tools/theme/test_page.py', 'from playwright.sync_api import sync_playwright\n\ndef test_sheet(pg):\n    pg.locator("#go").tap(); pg.wait_for_timeout(300)\n    assert pg.locator("#sheet").is_visible()\n'),
+  'gesture-gaps-in-milliseconds': r => w(r, 'tools/theme/test_hand.py', 'JS = """\n  await tap(195, 500); await frames(5); await tap(195, 500);\n"""\n'),
   'cells-compute-or-say-programmable': r => {
     w(r, 'index.html', '<html><body><p>Every one of the dots computes the fault current of the network.</p></body></html>\n');
   },
@@ -295,6 +298,30 @@ const nine = mkdtempSync(join(tmpdir(), 'cvaa-nine-')); CLEAN(nine); DISEASED['t
 const nineOut = run(nine);
 for (let d = 1; d <= 9; d++) if (!new RegExp(`- D${d} `).test(nineOut)) { console.error(`trillion-loop dose D${d} did not fire on the planted fixture`); failed++; }
 rmSync(nine, { recursive: true, force: true });
+
+// VACCINE-5 lane C3. Healthy timing must stay silent: condition waits, a fixed wait marked with its reason, a sleep in
+// a test that drives no browser, frames waited for a picture (no input either side), and a gesture window in ms.
+// Then the other forms of the disease must fire: the gap split over three lines, the window declared in frames,
+// and one finding per sleep so a baseline can count them down. Fixture text is assembled from parts where it
+// would otherwise put the disease's own shape into this file, which cvaa reads when it inoculates itself.
+const timingOk = mkdtempSync(join(tmpdir(), 'cvaa-timing-ok-')); CLEAN(timingOk);
+w(timingOk, 'tools/theme/test_page.py', 'from playwright.sync_api import sync_playwright\n\ndef test_sheet(pg):\n    pg.locator("#go").tap(); pg.wait_for_selector("#sheet.open", timeout=15000)\n    pg.wait_for_function("() => window.PILOT && PILOT.ready")\n    pg.wait_for_timeout(1000)  # fixed-wait: proves the aircraft stays still for a second\n');
+w(timingOk, 'tools/theme/test_core.py', 'import time\n\ndef test_backoff():\n    time.sleep(0.01)\n');
+w(timingOk, 'tools/theme/test_draw.py', 'JS = """\n  await pose(1, 2); await frames(4);\n  await tap(10, 10); await new Promise(r => setTimeout(r, 120)); await tap(10, 10);\n"""\n');
+w(timingOk, 'tools/theme/hand.js', 'var TAP2_MS = 450, TAP2_PX = 30;\nvar frameNo = 0;\n');
+const timingOkOut = run(timingOk);
+for (const name of ['browser-tests-wait-on-condition', 'gesture-gaps-in-milliseconds'])
+  if (!new RegExp(`^immune\\s+${name}`, 'm').test(timingOkOut)) { console.error(`${name} did not report immune on healthy timing`); failed++; }
+rmSync(timingOk, { recursive: true, force: true });
+const timingBad = mkdtempSync(join(tmpdir(), 'cvaa-timing-bad-')); CLEAN(timingBad);
+w(timingBad, 'tests/hand.spec.js', "import { test } from '@playwright/test';\ntest('t', async ({ page }) => { await page.waitForTimeout(200); await page.waitForTimeout(200); });\n");
+w(timingBad, 'tools/theme/test_hand.py', "def test_double(pg):\n    pg.mouse.down(); pg.mouse.up()\n    _frames(pg, 6)\n    pg.mouse.down(); pg.mouse.up()\n");
+w(timingBad, 'tools/theme/hand.js', 'var DOUBLE_TAP' + '_FRAMES = 8;\n');
+const timingBadOut = run(timingBad);
+if ((timingBadOut.match(/browser test waits a fixed time \(sleep [12] of 2/g) || []).length !== 2) { console.error('browser-tests-wait-on-condition did not count two sleeps on one line as two findings'); failed++; }
+if (!/test_hand\.py:3 the gap between two input events is counted in frames/.test(timingBadOut)) { console.error('gesture-gaps-in-milliseconds missed a frame-counted gap split over three lines'); failed++; }
+if (!/hand\.js:1 a gesture window is declared in frames/.test(timingBadOut)) { console.error('gesture-gaps-in-milliseconds missed a gesture window declared in frames'); failed++; }
+rmSync(timingBad, { recursive: true, force: true });
 
 // Machine-output contract.
 try {

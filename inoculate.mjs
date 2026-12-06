@@ -350,6 +350,32 @@ function buildContext(root) {
   return { scopes, workflows, controlContracts, gpuReuse, pointer, pointerPath, liveSet, rollbackDrills, memoryManifest, rootDirs, config, checksums, cartridgeHashes, stateFresh, files, star, cells, loops, kuiper, k1, postFlag, sessions, registry, commits, shallow, gitAvailable, commitCount, exists: null };
 }
 const ctx = buildContext(target);
+/* Test files, read on their own budget (browser-tests-wait-on-condition, gesture-gaps-in-milliseconds; VACCINE-5
+   lane C3, 6 December 2026). The repo-wide budget in `loops` is spent before tools/explore/theme/ in a current
+   cosmic tree (19 of 40 test files missing), and a rule that counts test lines must see every test file or say
+   it did not. Test-named files only (test_*.py|mjs|cjs|js|ts, *_test.py, *.spec.*, *.test.*, conftest.py),
+   192 KB a file, 4 MB in all; `truncated` and `oversize` let the antibody refuse to call a partial read immune. */
+ctx.timing = (() => {
+  const SKIP = /(^|\/)(\.git|node_modules|__pycache__|\.venv|venv|\.tox|dist|build|vendor|coverage|\.mypy_cache|\.pytest_cache|\.next|target)$/;
+  const TEST = /(^|\/)(test_[^/]*\.(py|mjs|cjs|js|ts)|[^/]*_test\.py|[^/]*\.(spec|test)\.(mjs|cjs|js|ts)|conftest\.py)$/;
+  const tests = {}; let budget = 4 * 1024 * 1024, seen = 0, oversize = 0, truncated = false;
+  const walk = dir => {
+    let entries; try { entries = readdirSync(join(target, dir || '.')); } catch { return; }
+    for (const f of entries.sort()) {
+      const rel = dir ? `${dir}/${f}` : f;
+      if (SKIP.test(rel)) continue;
+      let st; try { st = statSync(join(target, rel)); } catch { continue; }
+      if (st.isDirectory()) { walk(rel); continue; }
+      if (!TEST.test(rel)) continue;
+      seen++;
+      if (st.size > 192 * 1024) { oversize++; continue; }
+      if (budget - st.size < 0) { truncated = true; continue; }
+      try { tests[rel] = readFileSync(join(target, rel), 'utf8'); budget -= st.size; } catch { oversize++; }
+    }
+  };
+  walk('');
+  return { tests, seen, oversize, truncated };
+})();
 const existsList = new Set(); // antibodies get an exists() built from a snapshot, not the fs
 const snapshot = (function walk(dir, prefix = '') { for (const f of readdirSync(dir)) { if (f === '.git' || f === 'node_modules') continue; const p = join(dir, f); const rel = prefix + f; existsList.add(rel); if (statSync(p).isDirectory()) walk(p, rel + '/'); } return existsList; })(target);
 ctx.paths = [...snapshot];
