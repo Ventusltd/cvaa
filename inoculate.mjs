@@ -345,9 +345,43 @@ function buildContext(root) {
     }
     return { sources, truncated };
   })();
+  /* Self-grading checks and stale READY records (vaccines 202612062120 and 202612062121, swarm of 6 December 2026).
+     One bounded walk, any depth. checkSources: test files (test_*.py, *_test.py, test*.mjs/js, *.test.*, *.spec.*) that
+     DEFINE a helper taking both a result and an expected-failure flag, whole, 512 KB a file, 6 MB in all, because the
+     repo-wide `loops` read stops at 192 KB a file and its budget is gone before a deep test folder. readyRecords: files
+     named READY, READY.md or READY.txt, 64 KB a file, 400 files. Data only; the antibodies open nothing. */
+  const { checkSources, readyRecords } = (() => {
+    const SKIP = /(^|\/)(\.git|node_modules|__pycache__|\.venv|venv|\.tox|dist|build|vendor|coverage|\.mypy_cache|\.pytest_cache|\.next|target)$/;
+    const TEST = /^(test_[\w.-]*\.py|[\w.-]+_test\.py|test[\w.-]*\.m?js|[\w.-]+\.(test|spec)\.m?js)$/;
+    const HELPER = /(?:\bdef\s+\w+\s*\(|\bfunction\s+\w+\s*\(|\b\w+\s*=\s*(?:async\s*)?\()[^)]*\b(?:built|expected|expect|xfail|pending|known|waiting|landed)\s*=/;
+    const READY = /^READY(\.(md|txt))?$/i;
+    const sources = {}, ready = []; let budget = 6 * 1024 * 1024, tests = 0, truncated = false, seen = 0;
+    const walk = dir => {
+      let entries; try { entries = readdirSync(join(root, dir || '.')); } catch { return; }
+      for (const f of entries.sort()) {
+        const rel = dir ? `${dir}/${f}` : f;
+        if (SKIP.test(rel)) continue;
+        let st; try { st = statSync(join(root, rel)); } catch { continue; }
+        if (st.isDirectory()) { walk(rel); continue; }
+        if (++seen > 50000) { truncated = true; return; }
+        if (TEST.test(f)) {
+          tests++;
+          if (st.size > 512 * 1024) { truncated = true; continue; }
+          let text; try { text = read(rel); } catch { continue; }
+          if (!HELPER.test(text)) continue;
+          if (budget - st.size < 0) { truncated = true; continue; }
+          sources[rel] = text; budget -= st.size;
+        } else if (READY.test(f) && st.size <= 64 * 1024 && ready.length < 400) {
+          try { ready.push({ path: rel, text: read(rel) }); } catch {}
+        }
+      }
+    };
+    walk('');
+    return { checkSources: { sources, tests, truncated }, readyRecords: ready };
+  })();
   const commits = (sh("git log --format=%H%x09%an%x09%aI%x09%s -200") || "").split("\n").filter(Boolean).map(l => { const [sha, author, date, subject] = l.split("\t"); return { sha, author, date, subject, generation: (subject.match(/^(\d{12})/) || [])[1] || null, bot: /noreply|bot|\[bot\]/.test(author + (sh(`git log -1 --format=%ae ${sha}`) || "")) }; });
   const registry = vaccines.map(v => ({ file: v.file, ...v.meta, code: v.code }));
-  return { scopes, workflows, controlContracts, gpuReuse, pointer, pointerPath, liveSet, rollbackDrills, memoryManifest, rootDirs, config, checksums, cartridgeHashes, stateFresh, files, star, cells, loops, kuiper, k1, postFlag, sessions, registry, commits, shallow, gitAvailable, commitCount, exists: null };
+  return { scopes, workflows, controlContracts, gpuReuse, pointer, pointerPath, liveSet, rollbackDrills, memoryManifest, rootDirs, config, checksums, cartridgeHashes, stateFresh, files, star, cells, loops, kuiper, k1, postFlag, sessions, checkSources, readyRecords, registry, commits, shallow, gitAvailable, commitCount, exists: null };
 }
 const ctx = buildContext(target);
 /* Test files, read on their own budget (browser-tests-wait-on-condition, gesture-gaps-in-milliseconds; VACCINE-5
