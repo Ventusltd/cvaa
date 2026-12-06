@@ -379,9 +379,41 @@ function buildContext(root) {
     walk('');
     return { checkSources: { sources, tests, truncated }, readyRecords: ready };
   })();
+  /* Test runs as written down (owner addendum 33, VACCINE-5 lane C2, 6 December 2026; vaccines
+     wrapper-exits-with-test-status and browser-suite-only-through-queue). Shell scripts are not in `loops`
+     (code and text only), and in a link repository the commands agents copy sit deep under SESSIONS/, past
+     the `loops` budget. So, bounded and data only: the text of every .sh/.bash file (192 KB a file, 2 MB in
+     all); every line that names pytest or playwright in Markdown, text, YAML, shell and Makefiles (512 KB a
+     file, 2,000 lines kept, 400 characters a line); and the text of the Python test files and conftest.py
+     files (512 KB a file, 4 MB in all), so an antibody can tell which suites start a browser. */
+  const tests = (() => {
+    const SKIP = /(^|\/)(\.git|node_modules|__pycache__|\.venv|venv|\.tox|dist|build|vendor|coverage|\.mypy_cache|\.pytest_cache|\.next|target)$/;
+    const SHELL = /\.(sh|bash)$/, LINES = /(\.(md|txt|ya?ml|sh|bash|mk)|^Makefile)$/, PY = /^(test_[^/]*|[^/]*_test|conftest)\.py$/;
+    const CMD = /\b(pytest|playwright)\b/;
+    const shells = {}, python = {}, lines = [];
+    let shellBudget = 2 * 1024 * 1024, pyBudget = 4 * 1024 * 1024, files = 0, truncated = false;
+    const walk = dir => {
+      let entries; try { entries = readdirSync(join(root, dir || '.')); } catch { return; }
+      for (const f of entries.sort()) {
+        const rel = dir ? `${dir}/${f}` : f;
+        if (SKIP.test(rel)) continue;
+        let st; try { st = statSync(join(root, rel)); } catch { continue; }
+        if (st.isDirectory()) { walk(rel); continue; }
+        if (!SHELL.test(f) && !LINES.test(f) && !PY.test(f)) continue;
+        if (++files > 20000) { truncated = true; return; }
+        if (st.size > 512 * 1024) continue;
+        let text; try { text = read(rel); } catch { continue; }
+        if (SHELL.test(f) && st.size <= 192 * 1024) { if (shellBudget - st.size < 0) truncated = true; else { shells[rel] = text; shellBudget -= st.size; } }
+        if (PY.test(f)) { if (pyBudget - st.size < 0) truncated = true; else { python[rel] = text; pyBudget -= st.size; } }
+        if (LINES.test(f) && CMD.test(text)) { const ls = text.split('\n'); for (let i = 0; i < ls.length; i++) if (CMD.test(ls[i])) { if (lines.length >= 2000) { truncated = true; break; } lines.push({ path: rel, line: i + 1, text: ls[i].slice(0, 400) }); } }
+      }
+    };
+    walk('');
+    return { shells, python, lines, truncated };
+  })();
   const commits = (sh("git log --format=%H%x09%an%x09%aI%x09%s -200") || "").split("\n").filter(Boolean).map(l => { const [sha, author, date, subject] = l.split("\t"); return { sha, author, date, subject, generation: (subject.match(/^(\d{12})/) || [])[1] || null, bot: /noreply|bot|\[bot\]/.test(author + (sh(`git log -1 --format=%ae ${sha}`) || "")) }; });
   const registry = vaccines.map(v => ({ file: v.file, ...v.meta, code: v.code }));
-  return { scopes, workflows, controlContracts, gpuReuse, pointer, pointerPath, liveSet, rollbackDrills, memoryManifest, rootDirs, config, checksums, cartridgeHashes, stateFresh, files, star, cells, loops, kuiper, k1, postFlag, sessions, checkSources, readyRecords, registry, commits, shallow, gitAvailable, commitCount, exists: null };
+  return { scopes, workflows, controlContracts, gpuReuse, pointer, pointerPath, liveSet, rollbackDrills, memoryManifest, rootDirs, config, checksums, cartridgeHashes, stateFresh, files, star, cells, loops, kuiper, k1, postFlag, sessions, checkSources, readyRecords, tests, registry, commits, shallow, gitAvailable, commitCount, exists: null };
 }
 const ctx = buildContext(target);
 /* Test files, read on their own budget (browser-tests-wait-on-condition, gesture-gaps-in-milliseconds; VACCINE-5
