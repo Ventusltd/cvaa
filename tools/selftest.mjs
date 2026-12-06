@@ -220,6 +220,18 @@ const DISEASED = {
   'nearest-tap-wins-across-layers': r => w(r, 'tools/explore/theme/pilot.js', 'function tapAt(sx, sy) {\n  for (var i = layers.length - 1; i >= 0; i--) {\n    var l = layers[i], r = null; if (l.visible === false || !l.pick) continue;\n    r = l.' + 'pick(sx, sy, view);\n    if (r) { showCard(r); return; }\n  }\n}\n'),
   // The 20,000 words' label on a preview-only GridAtlas feature.
   'live-names-the-generation': r => w(r, 'SESSIONS/s/SWARM/reports/W4.md', '# W4\nGridAtlas reads SATNAV, GRID, SUBS, LAYERS: exists (live) (GA atlas/modules/g204-compact-dock.js).\n'),
+  // VACCINE-5 lane C4 (6 December 2026). Disease 6: a relay filed, then a second relay of the same minute
+  // written over it under the same name, and the first text kept nowhere. History-level, so the fixture is a
+  // real commit graph.
+  'order-never-overwritten': r => {
+    w(r, 'SESSIONS/s/orders/RELAY-1850.md', '# Relay 1850Z: B06 built, a fourth browser run granted\n\nB06 is on pkg/B06 at e69f3e0.\nThe coordinator grants one more run.\nGreen: enqueue. Red: send the images.\n');
+    gitify(r, '202612061850');
+    w(r, 'SESSIONS/s/orders/RELAY-1850.md', '# Relay 1850Z: A8 first two commits\n\nA8 has two commits on pkg/A8.\nWP01 takes them before the rules step.\n');
+    execSync('git add . && git commit -q -m "202612061850: relay"', { cwd: r, stdio: 'pipe' });
+  },
+  // Disease 7: the class function that drew a line of no stated voltage as 33 kV. Assembled from parts so this
+  // file itself carries no instance of the pattern.
+  'unknown-never-zero-in-code': r => w(r, 'tools/explore/theme/pilot-lines3d.js', 'function cls(kv) { kv = ' + '+kv |' + '| 0; return kv >= 350 ? 400 : kv >= 50 ? 66 : 33; }\n'),
   'cells-compute-or-say-programmable': r => {
     w(r, 'index.html', '<html><body><p>Every one of the dots computes the fault current of the network.</p></body></html>\n');
   },
@@ -434,6 +446,30 @@ w(healthy, 'SESSIONS/s/SWARM/reports/W4.md', '# W4\nThe live GridAtlas (generati
 const healthyOut = run(healthy);
 for (const name of ['nearest-tap-wins-across-layers', 'live-names-the-generation']) if (!new RegExp(`^immune\\s+${name}`, 'm').test(healthyOut)) { console.error(`${name} did not stay silent on its healthy control`); failed++; }
 rmSync(healthy, { recursive: true, force: true });
+// order-never-overwritten must stay silent on the cure and on ordinary edits: the same overwrite with the
+// first text put back and the second kept in a sibling file (what RELAY-1850 and RELAY-1850-A8 became), and an
+// order whose title was reworded with its body kept (SUN-1's retitle).
+{
+  const healed = mkdtempSync(join(tmpdir(), 'cvaa-order-healed-')); CLEAN(healed); DISEASED['order-never-overwritten'](healed);
+  const first = '# Relay 1850Z: B06 built, a fourth browser run granted\n\nB06 is on pkg/B06 at e69f3e0.\nThe coordinator grants one more run.\nGreen: enqueue. Red: send the images.\n';
+  w(healed, 'SESSIONS/s/orders/RELAY-1850-A8.md', '# Relay 1850Z: A8 first two commits\n\nA8 has two commits on pkg/A8.\nWP01 takes them before the rules step.\n\nErratum: first written over RELAY-1850.md; restored.\n');
+  w(healed, 'SESSIONS/s/orders/RELAY-1850.md', first);
+  w(healed, 'SESSIONS/s/orders/SUN-1.md', '# SUN-1: the swarm as a universe\n\nline one of the order\nline two of the order\nline three of the order\n');
+  execSync('git add . && git commit -q -m "202612061851: restore"', { cwd: healed, stdio: 'pipe' });
+  w(healed, 'SESSIONS/s/orders/SUN-1.md', '# SUN-1: the swarm as clusters\n\nline one of the order\nline two of the order\nline three of the order\nline four added\n');
+  execSync('git add . && git commit -q -m "202612061852: retitle"', { cwd: healed, stdio: 'pipe' });
+  if (!/^immune\s+order-never-overwritten/m.test(run(healed))) { console.error('order-never-overwritten flagged a restored relay or a retitled order'); failed++; }
+  rmSync(healed, { recursive: true, force: true });
+}
+// unknown-never-zero-in-code: a reviewed line marked unknown-ok, and a null-keeping class function, stay silent.
+{
+  const ok = mkdtempSync(join(tmpdir(), 'cvaa-unknown-ok-')); CLEAN(ok);
+  w(ok, 'pilot-a.js', 'function cls(kv) { kv = +kv; if (!(kv > 0)) return null; return kv >= 350 ? 400 : 33; }\n');
+  w(ok, 'pilot-b.js', 'S.minKv = ' + '+t.getAttribute("data-kv") |' + '| 0; // unknown-ok: a threshold of 0 means every voltage\n');
+  if (!/^immune\s+unknown-never-zero-in-code/m.test(run(ok))) { console.error('unknown-never-zero-in-code flagged a null-keeping class or an unknown-ok line'); failed++; }
+  rmSync(ok, { recursive: true, force: true });
+}
+
 // Baseline generator preserves policy, refuses fail-closed findings and never widens a ratchet.
 const baseline = mkdtempSync(join(tmpdir(), 'cvaa-baseline-')); CLEAN(baseline); DISEASED['chaining-token'](baseline);
 w(baseline, '.github/workflows/unpinned.yml', 'jobs:\n  x:\n    steps:\n      - uses: actions/checkout@v4\n');
