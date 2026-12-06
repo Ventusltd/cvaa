@@ -194,6 +194,15 @@ const DISEASED = {
   'grid-first-for-agents': r => w(r, 'SESSIONS/s/PLAN.md', '# plan\n1. New ticker module.\n2. Advisor: the Earth radius is wrong.\n'),
   'live-means-read-back': r => w(r, 'SESSIONS/s/CONTINUITY.md', '- main abc1234, live abc1234\n'),
   'unknown-never-zero-in-records': r => w(r, 'SESSIONS/s/RELAY-LOG.md', '- relay round: 0 messages\n'),
+  // Swarm of 6 December 2026 (order VACCINE-5, C1). A rules test whose expected-failure flag is the value it grades
+  // (cosmic test_highway_rules.py, train/4-pre: chk(..., sat_default, ..., built=sat_default)); and a READY that offers
+  // hunks checked on an older base (A7's "All apply to base/3b", RELAY-2040). Health controls for both are further down.
+  'self-grading-check': r => w(r, 'tests/test_rules.py', [
+    'def chk(name, ok, pkg, built=None, **detail):', '    return {"check": name, "ok": bool(ok), "built": built}', '',
+    'def test_h0(sc):', '    sat_default = sc["mode"] == "sat"',
+    '    chk("satellite ground on a fresh profile", sat_default, "WP09", built=sat_default)', '',
+  ].join('\n')),
+  'ready-applies-on-head': r => w(r, 'pkg/READY', 'pkg/A7 READY. Hunks: HUNKS/pilot-grid.js-lines.diff, HUNKS/pilot-grid.js-markers.diff.\nAll apply to base/3b.\n'),
   'cells-compute-or-say-programmable': r => {
     w(r, 'index.html', '<html><body><p>Every one of the dots computes the fault current of the network.</p></body></html>\n');
   },
@@ -343,6 +352,39 @@ w(blocky, 'logs/reports/memory-manifest.json', JSON.stringify({
 }));
 if (!/^immune\s+memory-store-complete/m.test(run(blocky))) { console.error('memory-store-complete flagged a complete store for expanding blocks into rows'); failed++; }
 rmSync(blocky, { recursive: true, force: true });
+
+// self-grading-check stays silent where the flag comes from the tree (a literal, or left to the register), and fires on
+// each one-step shape: a shared variable (not bad / bad), and a value the same function grades as a result.
+const graded = mkdtempSync(join(tmpdir(), 'cvaa-graded-')); CLEAN(graded);
+const rulesHead = ['def chk(name, ok, pkg, built=None, **detail):', '    return {"check": name, "ok": bool(ok), "built": built}', ''];
+w(graded, 'tests/test_rules.py', [...rulesHead, 'def test_h13(sc):', '    bad = sc["bad"]', '    a = sc["a"]',
+  '    chk("unknown never 33 kV", not bad, "WP15", built=True, flagged=bad)', '    chk("compass on screen", a, "WP27")',
+  '    chk("compass turns", sc["turns"], "WP27", built=None)', ''].join('\n'));
+if (!/^immune\s+self-grading-check/m.test(run(graded))) { console.error('self-grading-check flagged flags taken from the tree'); failed++; }
+for (const [label, body] of [
+  ['a shared variable', ['def test_h13(sc):', '    bad = sc["bad"]', '    chk("unknown never 33 kV", not bad, "WP15", built=False if bad else True)']],
+  ['a value graded in the same function', ['def test_h0(sc):', '    s = sc["s"]', '    chk("sat default", s, "WP09")', '    chk("wire", sc["w"], "WP18", built=s)']],
+  ['a variable assigned from the observation', ['def test_h15(sc):', '    L = sc["L"]', '    built = bool(L.get("items"))', '    chk("next works", L.get("next"), "WP16", built=built)']],
+]) {
+  w(graded, 'tests/test_rules.py', [...rulesHead, ...body, ''].join('\n'));
+  if (!/^FAIL\s+self-grading-check/m.test(run(graded))) { console.error(`self-grading-check missed ${label}`); failed++; }
+}
+rmSync(graded, { recursive: true, force: true });
+
+// ready-applies-on-head: a READY proven on the head of the tree under test is immune; the same line naming the commit
+// before the head (the candidate moved on after the check) fires, and so does an apply line with no commit at all.
+const ready = mkdtempSync(join(tmpdir(), 'cvaa-ready-')); CLEAN(ready);
+w(ready, 'pkg/READY', 'pkg/A7 READY. Hunks: HUNKS/a.diff.\n'); gitify(ready, '202612062121');
+const firstSha = execSync('git rev-parse HEAD', { cwd: ready }).toString().trim();
+execSync('git commit -q --allow-empty -m "202612062122: another package lands first"', { cwd: ready, stdio: 'pipe' });
+const headSha = execSync('git rev-parse HEAD', { cwd: ready }).toString().trim();
+w(ready, 'pkg/READY', `pkg/A7 READY. Hunks: HUNKS/a.diff.\ngit apply --check on train/4-pre ${headSha.slice(0, 7)}: clean\n`);
+if (!/^immune\s+ready-applies-on-head/m.test(run(ready))) { console.error('ready-applies-on-head flagged a READY proven on the head'); failed++; }
+w(ready, 'pkg/READY', `pkg/A7 READY. Hunks: HUNKS/a.diff.\ngit apply --check on train/4-pre ${firstSha.slice(0, 7)}: clean\n`);
+if (!/^FAIL\s+ready-applies-on-head/m.test(run(ready))) { console.error('ready-applies-on-head missed a READY proven on a head that has moved'); failed++; }
+w(ready, 'pkg/READY', 'pkg/A7 READY. Hunks: HUNKS/a.diff.\nchecked: applies clean on the tree as of now\n');
+if (!/^FAIL\s+ready-applies-on-head/m.test(run(ready))) { console.error('ready-applies-on-head missed an apply line with no commit'); failed++; }
+rmSync(ready, { recursive: true, force: true });
 
 // Baseline generator preserves policy, refuses fail-closed findings and never widens a ratchet.
 const baseline = mkdtempSync(join(tmpdir(), 'cvaa-baseline-')); CLEAN(baseline); DISEASED['chaining-token'](baseline);
