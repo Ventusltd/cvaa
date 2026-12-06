@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync, existsSync, statSync, writeFileSync, appendFileSync, renameSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execSync } from 'node:child_process';
+import { execSync, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -345,9 +345,49 @@ function buildContext(root) {
     }
     return { sources, truncated };
   })();
+  /* Order and relay records (order-never-overwritten; neural-link RELAY-1850 erratum, 6 December 2026). Two
+     writers filing in the same minute chose the same name and the second replaced the first. A snapshot holds only
+     the survivor, so the history is read here: every version of every tracked orders/*.md or RELAY-*.md that a
+     commit modified, and for each modification that changed the title line and kept under half of the earlier
+     version's lines, whether the replaced text still lives in a file of the same folder. git runs with an argument
+     list, never a shell, because the paths come from the repository under inspection. Bounded: 300 files, the last
+     60 versions of each. The antibody opens nothing. */
+  const orders = (() => {
+    if (!gitAvailable) return null;
+    const git = (...a) => { try { return execFileSync('git', a, { cwd: root, stdio: 'pipe', maxBuffer: 64 * 1024 * 1024 }).toString(); } catch { return null; } };
+    const isOrder = p => /(^|\/)orders\/[^/]+\.md$/.test(p) || /(^|\/)RELAY-[^/]+\.md$/.test(p);
+    const tracked = (git('ls-files', '-z') || '').split('\0').filter(isOrder);
+    if (!tracked.length) return null;
+    const spec = [':(glob)**/orders/*.md', ':(glob)**/RELAY-*.md'];
+    const changedAll = [...new Set((git('log', '--format=', '--diff-filter=M', '--name-only', '--', ...spec) || '').split('\n').filter(p => p && isOrder(p)))].sort();
+    const changed = changedAll.slice(0, 300);
+    const lineSet = t => new Set(t.split('\n').map(l => l.trim()).filter(l => l.length > 3));
+    const kept = (a, b) => { const A = lineSet(a); if (!A.size) return 1; const B = lineSet(b); let n = 0; for (const l of A) if (B.has(l)) n++; return n / A.size; };
+    const title = t => (t.split('\n').find(l => l.trim()) || '').trim().slice(0, 120);
+    const now = new Map(); const current = p => { if (!now.has(p)) { let t = ''; try { t = read(p); } catch {} now.set(p, t); } return now.get(p); };
+    const events = [];
+    for (const p of changed) {
+      const shas = (git('log', '--reverse', '--format=%H', '--', p) || '').split('\n').filter(Boolean).slice(-60);
+      let prev = null;
+      for (const sha of shas) {
+        const text = git('show', `${sha}:${p}`);
+        if (text === null) { prev = null; continue; }
+        if (prev && title(prev.text) !== title(text)) {
+          const k = kept(prev.text, text);
+          if (k < 0.5) {
+            const dir = p.slice(0, p.lastIndexOf('/') + 1);
+            const recovered = tracked.filter(q => q.startsWith(dir) && !q.slice(dir.length).includes('/')).find(q => kept(prev.text, current(q)) >= 0.5) || null;
+            events.push({ path: p, lost: prev.sha.slice(0, 7), by: sha.slice(0, 7), lostTitle: title(prev.text), newTitle: title(text), kept: Math.round(k * 100), recovered });
+          }
+        }
+        prev = { sha, text };
+      }
+    }
+    return { tracked: tracked.length, changed: changedAll.length, truncated: changedAll.length > changed.length, events, shallow };
+  })();
   const commits = (sh("git log --format=%H%x09%an%x09%aI%x09%s -200") || "").split("\n").filter(Boolean).map(l => { const [sha, author, date, subject] = l.split("\t"); return { sha, author, date, subject, generation: (subject.match(/^(\d{12})/) || [])[1] || null, bot: /noreply|bot|\[bot\]/.test(author + (sh(`git log -1 --format=%ae ${sha}`) || "")) }; });
   const registry = vaccines.map(v => ({ file: v.file, ...v.meta, code: v.code }));
-  return { scopes, workflows, controlContracts, gpuReuse, pointer, pointerPath, liveSet, rollbackDrills, memoryManifest, rootDirs, config, checksums, cartridgeHashes, stateFresh, files, star, cells, loops, kuiper, k1, postFlag, sessions, registry, commits, shallow, gitAvailable, commitCount, exists: null };
+  return { scopes, workflows, controlContracts, gpuReuse, pointer, pointerPath, liveSet, rollbackDrills, memoryManifest, rootDirs, config, checksums, cartridgeHashes, stateFresh, files, star, cells, loops, kuiper, k1, postFlag, sessions, orders, registry, commits, shallow, gitAvailable, commitCount, exists: null };
 }
 const ctx = buildContext(target);
 const existsList = new Set(); // antibodies get an exists() built from a snapshot, not the fs
