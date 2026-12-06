@@ -353,6 +353,42 @@ const ctx = buildContext(target);
 const existsList = new Set(); // antibodies get an exists() built from a snapshot, not the fs
 const snapshot = (function walk(dir, prefix = '') { for (const f of readdirSync(dir)) { if (f === '.git' || f === 'node_modules') continue; const p = join(dir, f); const rel = prefix + f; existsList.add(rel); if (statSync(p).isDirectory()) walk(p, rel + '/'); } return existsList; })(target);
 ctx.paths = [...snapshot];
+/* Taps and live claims (nearest-tap-wins-across-layers, live-names-the-generation; VACCINE-5 lane C5, 6 December
+   2026). One bounded walk, any depth, because the repo-wide `loops` budget is spent before tools/explore/theme/ in a
+   cosmic tree and before SESSIONS/<session>/<swarm>/reports/ in the link repository. taps: the whole text of every
+   script (.js, .mjs, .cjs, .ts; not test files) that calls `.pick(`, 1 MB a file, 8 MB in all. liveLines: every line of
+   Markdown or text that carries the word "live", 1 MB a file, 20,000 lines kept, 400 characters a line. `truncated`
+   lets an antibody refuse to call a partial read immune. Data only; the antibodies open nothing. */
+const { taps, liveLines } = (() => {
+  const SKIP = /(^|\/)(\.git|node_modules|__pycache__|\.venv|venv|\.tox|dist|build|vendor|coverage|\.mypy_cache|\.pytest_cache|\.next|target)$/;
+  const SCRIPT = /\.(m?js|cjs|ts)$/, TEST = /(^|\/)(test_[^/]*|[^/]*\.(test|spec)\.[^/]*)$/, PROSE = /\.(md|txt)$/;
+  const scripts = {}, lines = []; let budget = 8 * 1024 * 1024, tapsTruncated = false, linesTruncated = false, scanned = 0;
+  const walk = dir => {
+    let entries; try { entries = readdirSync(join(target, dir || '.')); } catch { return; }
+    for (const f of entries.sort()) {
+      const rel = dir ? `${dir}/${f}` : f;
+      if (SKIP.test(rel)) continue;
+      let st; try { st = statSync(join(target, rel)); } catch { continue; }
+      if (st.isDirectory()) { walk(rel); continue; }
+      const script = SCRIPT.test(f) && !TEST.test(rel), prose = PROSE.test(f);
+      if (!script && !prose) continue;
+      if (st.size > 1024 * 1024) { if (script) tapsTruncated = true; else linesTruncated = true; continue; }
+      let text; try { text = readFileSync(join(target, rel), 'utf8'); } catch { continue; }
+      scanned++;
+      if (script) {
+        if (!/\.pick\s*\(/.test(text)) continue;
+        if (budget - st.size < 0) { tapsTruncated = true; continue; }
+        scripts[rel] = text; budget -= st.size;
+      } else if (/\blive\b/i.test(text)) {
+        const ls = text.split('\n');
+        for (let i = 0; i < ls.length; i++) if (/\blive\b/i.test(ls[i])) { if (lines.length >= 20000) { linesTruncated = true; break; } lines.push({ path: rel, line: i + 1, text: ls[i].slice(0, 400) }); }
+      }
+    }
+  };
+  walk('');
+  return { taps: { sources: scripts, truncated: tapsTruncated, scanned }, liveLines: { lines, truncated: linesTruncated } };
+})();
+ctx.taps = taps; ctx.liveLines = liveLines;
 
 // ---- 3. run each antibody in a child process: Node permission model (no fs, no child_process),
 //         inside a network namespace when unshare is available (no sockets), 5 s cap, empty env ----

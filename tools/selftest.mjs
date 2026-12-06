@@ -194,6 +194,11 @@ const DISEASED = {
   'grid-first-for-agents': r => w(r, 'SESSIONS/s/PLAN.md', '# plan\n1. New ticker module.\n2. Advisor: the Earth radius is wrong.\n'),
   'live-means-read-back': r => w(r, 'SESSIONS/s/CONTINUITY.md', '- main abc1234, live abc1234\n'),
   'unknown-never-zero-in-records': r => w(r, 'SESSIONS/s/RELAY-LOG.md', '- relay round: 0 messages\n'),
+  // Taps and live claims (VACCINE-5 lane C5, 6 December 2026). The core's tap loop as cosmic train 4 has it: first answer wins.
+  // The call is assembled from parts so this file never carries it and the registry's own run stays silent.
+  'nearest-tap-wins-across-layers': r => w(r, 'tools/explore/theme/pilot.js', 'function tapAt(sx, sy) {\n  for (var i = layers.length - 1; i >= 0; i--) {\n    var l = layers[i], r = null; if (l.visible === false || !l.pick) continue;\n    r = l.' + 'pick(sx, sy, view);\n    if (r) { showCard(r); return; }\n  }\n}\n'),
+  // The 20,000 words' label on a preview-only GridAtlas feature.
+  'live-names-the-generation': r => w(r, 'SESSIONS/s/SWARM/reports/W4.md', '# W4\nGridAtlas reads SATNAV, GRID, SUBS, LAYERS: exists (live) (GA atlas/modules/g204-compact-dock.js).\n'),
   'cells-compute-or-say-programmable': r => {
     w(r, 'index.html', '<html><body><p>Every one of the dots computes the fault current of the network.</p></body></html>\n');
   },
@@ -344,6 +349,13 @@ w(blocky, 'logs/reports/memory-manifest.json', JSON.stringify({
 if (!/^immune\s+memory-store-complete/m.test(run(blocky))) { console.error('memory-store-complete flagged a complete store for expanding blocks into rows'); failed++; }
 rmSync(blocky, { recursive: true, force: true });
 
+// Healthy controls for the C5 pair: a dispatcher that keeps the nearest answer, and a live claim that names the generation.
+const healthy = mkdtempSync(join(tmpdir(), 'cvaa-c5-healthy-')); CLEAN(healthy);
+w(healthy, 'tools/explore/theme/pilot.js', 'function tapAt(sx, sy) {\n  var best = null;\n  for (var i = layers.length - 1; i >= 0; i--) {\n    var l = layers[i], r = null; if (l.visible === false || !l.pick) continue;\n    r = l.' + 'pick(sx, sy, view);\n    if (r && (!best || r.d < best.d)) best = r;\n  }\n  if (best) { showCard(best); return; }\n}\n');
+w(healthy, 'SESSIONS/s/SWARM/reports/W4.md', '# W4\nThe live GridAtlas (generation 202611222343) has the GRID and SUBS chips.\nThe dock is not in the live GridAtlas; it is in preview generations.\n');
+const healthyOut = run(healthy);
+for (const name of ['nearest-tap-wins-across-layers', 'live-names-the-generation']) if (!new RegExp(`^immune\\s+${name}`, 'm').test(healthyOut)) { console.error(`${name} did not stay silent on its healthy control`); failed++; }
+rmSync(healthy, { recursive: true, force: true });
 // Baseline generator preserves policy, refuses fail-closed findings and never widens a ratchet.
 const baseline = mkdtempSync(join(tmpdir(), 'cvaa-baseline-')); CLEAN(baseline); DISEASED['chaining-token'](baseline);
 w(baseline, '.github/workflows/unpinned.yml', 'jobs:\n  x:\n    steps:\n      - uses: actions/checkout@v4\n');
