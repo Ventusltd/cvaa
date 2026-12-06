@@ -194,6 +194,15 @@ const DISEASED = {
   'grid-first-for-agents': r => w(r, 'SESSIONS/s/PLAN.md', '# plan\n1. New ticker module.\n2. Advisor: the Earth radius is wrong.\n'),
   'live-means-read-back': r => w(r, 'SESSIONS/s/CONTINUITY.md', '- main abc1234, live abc1234\n'),
   'unknown-never-zero-in-records': r => w(r, 'SESSIONS/s/RELAY-LOG.md', '- relay round: 0 messages\n'),
+  // Test runs as written down (owner addendum 33, VACCINE-5 lane C2, 2026-12-06). The clean fixture has no shell
+  // script and no cvaa.json browser_queue, so both report a skip there.
+  'wrapper-exits-with-test-status': r => w(r, 'bin/run_browser.sh', '#!/bin/bash\ncd tree || exit 2\npython3 -m pytest -q tests/test_map.py 2>&1 | tee run.log\necho "browser run finished"\n'),
+  'browser-suite-only-through-queue': r => {
+    w(r, 'cvaa.json', JSON.stringify({ browser_queue: ['brun.sh'] }) + '\n');
+    w(r, 'tests/conftest.py', 'import pytest\nfrom playwright.sync_api import sync_playwright\n\n@pytest.fixture\ndef page():\n    with sync_playwright() as p:\n        yield p.chromium.launch().new_page()\n');
+    w(r, 'tests/test_keys.py', 'def test_help_text():\n    assert True\n\ndef test_keys_in_page(page):\n    page.goto("about:blank")\n');
+    w(r, 'BRIEF.md', '# brief\nQuick checks before the slot: `python3 -m pytest -q tests/test_keys.py -k "not page"`.\n');
+  },
   'cells-compute-or-say-programmable': r => {
     w(r, 'index.html', '<html><body><p>Every one of the dots computes the fault current of the network.</p></body></html>\n');
   },
