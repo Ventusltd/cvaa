@@ -194,6 +194,44 @@ const DISEASED = {
   'grid-first-for-agents': r => w(r, 'SESSIONS/s/PLAN.md', '# plan\n1. New ticker module.\n2. Advisor: the Earth radius is wrong.\n'),
   'live-means-read-back': r => w(r, 'SESSIONS/s/CONTINUITY.md', '- main abc1234, live abc1234\n'),
   'unknown-never-zero-in-records': r => w(r, 'SESSIONS/s/RELAY-LOG.md', '- relay round: 0 messages\n'),
+  // VACCINE-5 lane C3: a Playwright test that sleeps, and A4's double tap spaced by frames drawn.
+  'browser-tests-wait-on-condition': r => w(r, 'tools/theme/test_page.py', 'from playwright.sync_api import sync_playwright\n\ndef test_sheet(pg):\n    pg.locator("#go").tap(); pg.wait_for_timeout(300)\n    assert pg.locator("#sheet").is_visible()\n'),
+  'gesture-gaps-in-milliseconds': r => w(r, 'tools/theme/test_hand.py', 'JS = """\n  await tap(195, 500); await frames(5); await tap(195, 500);\n"""\n'),
+  // Swarm of 6 December 2026 (order VACCINE-5, C1). A rules test whose expected-failure flag is the value it grades
+  // (cosmic test_highway_rules.py, train/4-pre: chk(..., sat_default, ..., built=sat_default)); and a READY that offers
+  // hunks checked on an older base (A7's "All apply to base/3b", RELAY-2040). Health controls for both are further down.
+  'self-grading-check': r => w(r, 'tests/test_rules.py', [
+    'def chk(name, ok, pkg, built=None, **detail):', '    return {"check": name, "ok": bool(ok), "built": built}', '',
+    'def test_h0(sc):', '    sat_default = sc["mode"] == "sat"',
+    '    chk("satellite ground on a fresh profile", sat_default, "WP09", built=sat_default)', '',
+  ].join('\n')),
+  'ready-applies-on-head': r => w(r, 'pkg/READY', 'pkg/A7 READY. Hunks: HUNKS/pilot-grid.js-lines.diff, HUNKS/pilot-grid.js-markers.diff.\nAll apply to base/3b.\n'),
+  // Test runs as written down (owner addendum 33, VACCINE-5 lane C2, 2026-12-06). The clean fixture has no shell
+  // script and no cvaa.json browser_queue, so both report a skip there.
+  'wrapper-exits-with-test-status': r => w(r, 'bin/run_browser.sh', '#!/bin/bash\ncd tree || exit 2\npython3 -m pytest -q tests/test_map.py 2>&1 | tee run.log\necho "browser run finished"\n'),
+  'browser-suite-only-through-queue': r => {
+    w(r, 'cvaa.json', JSON.stringify({ browser_queue: ['brun.sh'] }) + '\n');
+    w(r, 'tests/conftest.py', 'import pytest\nfrom playwright.sync_api import sync_playwright\n\n@pytest.fixture\ndef page():\n    with sync_playwright() as p:\n        yield p.chromium.launch().new_page()\n');
+    w(r, 'tests/test_keys.py', 'def test_help_text():\n    assert True\n\ndef test_keys_in_page(page):\n    page.goto("about:blank")\n');
+    w(r, 'BRIEF.md', '# brief\nQuick checks before the slot: `python3 -m pytest -q tests/test_keys.py -k "not page"`.\n');
+  },
+  // Taps and live claims (VACCINE-5 lane C5, 6 December 2026). The core's tap loop as cosmic train 4 has it: first answer wins.
+  // The call is assembled from parts so this file never carries it and the registry's own run stays silent.
+  'nearest-tap-wins-across-layers': r => w(r, 'tools/explore/theme/pilot.js', 'function tapAt(sx, sy) {\n  for (var i = layers.length - 1; i >= 0; i--) {\n    var l = layers[i], r = null; if (l.visible === false || !l.pick) continue;\n    r = l.' + 'pick(sx, sy, view);\n    if (r) { showCard(r); return; }\n  }\n}\n'),
+  // The 20,000 words' label on a preview-only GridAtlas feature.
+  'live-names-the-generation': r => w(r, 'SESSIONS/s/SWARM/reports/W4.md', '# W4\nGridAtlas reads SATNAV, GRID, SUBS, LAYERS: exists (live) (GA atlas/modules/g204-compact-dock.js).\n'),
+  // VACCINE-5 lane C4 (6 December 2026). Disease 6: a relay filed, then a second relay of the same minute
+  // written over it under the same name, and the first text kept nowhere. History-level, so the fixture is a
+  // real commit graph.
+  'order-never-overwritten': r => {
+    w(r, 'SESSIONS/s/orders/RELAY-1850.md', '# Relay 1850Z: B06 built, a fourth browser run granted\n\nB06 is on pkg/B06 at e69f3e0.\nThe coordinator grants one more run.\nGreen: enqueue. Red: send the images.\n');
+    gitify(r, '202612061850');
+    w(r, 'SESSIONS/s/orders/RELAY-1850.md', '# Relay 1850Z: A8 first two commits\n\nA8 has two commits on pkg/A8.\nWP01 takes them before the rules step.\n');
+    execSync('git add . && git commit -q -m "202612061850: relay"', { cwd: r, stdio: 'pipe' });
+  },
+  // Disease 7: the class function that drew a line of no stated voltage as 33 kV. Assembled from parts so this
+  // file itself carries no instance of the pattern.
+  'unknown-never-zero-in-code': r => w(r, 'tools/explore/theme/pilot-lines3d.js', 'function cls(kv) { kv = ' + '+kv |' + '| 0; return kv >= 350 ? 400 : kv >= 50 ? 66 : 33; }\n'),
   'cells-compute-or-say-programmable': r => {
     w(r, 'index.html', '<html><body><p>Every one of the dots computes the fault current of the network.</p></body></html>\n');
   },
@@ -296,6 +334,30 @@ const nineOut = run(nine);
 for (let d = 1; d <= 9; d++) if (!new RegExp(`- D${d} `).test(nineOut)) { console.error(`trillion-loop dose D${d} did not fire on the planted fixture`); failed++; }
 rmSync(nine, { recursive: true, force: true });
 
+// VACCINE-5 lane C3. Healthy timing must stay silent: condition waits, a fixed wait marked with its reason, a sleep in
+// a test that drives no browser, frames waited for a picture (no input either side), and a gesture window in ms.
+// Then the other forms of the disease must fire: the gap split over three lines, the window declared in frames,
+// and one finding per sleep so a baseline can count them down. Fixture text is assembled from parts where it
+// would otherwise put the disease's own shape into this file, which cvaa reads when it inoculates itself.
+const timingOk = mkdtempSync(join(tmpdir(), 'cvaa-timing-ok-')); CLEAN(timingOk);
+w(timingOk, 'tools/theme/test_page.py', 'from playwright.sync_api import sync_playwright\n\ndef test_sheet(pg):\n    pg.locator("#go").tap(); pg.wait_for_selector("#sheet.open", timeout=15000)\n    pg.wait_for_function("() => window.PILOT && PILOT.ready")\n    pg.wait_for_timeout(1000)  # fixed-wait: proves the aircraft stays still for a second\n');
+w(timingOk, 'tools/theme/test_core.py', 'import time\n\ndef test_backoff():\n    time.sleep(0.01)\n');
+w(timingOk, 'tools/theme/test_draw.py', 'JS = """\n  await pose(1, 2); await frames(4);\n  await tap(10, 10); await new Promise(r => setTimeout(r, 120)); await tap(10, 10);\n"""\n');
+w(timingOk, 'tools/theme/hand.js', 'var TAP2_MS = 450, TAP2_PX = 30;\nvar frameNo = 0;\n');
+const timingOkOut = run(timingOk);
+for (const name of ['browser-tests-wait-on-condition', 'gesture-gaps-in-milliseconds'])
+  if (!new RegExp(`^immune\\s+${name}`, 'm').test(timingOkOut)) { console.error(`${name} did not report immune on healthy timing`); failed++; }
+rmSync(timingOk, { recursive: true, force: true });
+const timingBad = mkdtempSync(join(tmpdir(), 'cvaa-timing-bad-')); CLEAN(timingBad);
+w(timingBad, 'tests/hand.spec.js', "import { test } from '@playwright/test';\ntest('t', async ({ page }) => { await page.waitForTimeout(200); await page.waitForTimeout(200); });\n");
+w(timingBad, 'tools/theme/test_hand.py', "def test_double(pg):\n    pg.mouse.down(); pg.mouse.up()\n    _frames(pg, 6)\n    pg.mouse.down(); pg.mouse.up()\n");
+w(timingBad, 'tools/theme/hand.js', 'var DOUBLE_TAP' + '_FRAMES = 8;\n');
+const timingBadOut = run(timingBad);
+if ((timingBadOut.match(/browser test waits a fixed time \(sleep [12] of 2/g) || []).length !== 2) { console.error('browser-tests-wait-on-condition did not count two sleeps on one line as two findings'); failed++; }
+if (!/test_hand\.py:3 the gap between two input events is counted in frames/.test(timingBadOut)) { console.error('gesture-gaps-in-milliseconds missed a frame-counted gap split over three lines'); failed++; }
+if (!/hand\.js:1 a gesture window is declared in frames/.test(timingBadOut)) { console.error('gesture-gaps-in-milliseconds missed a gesture window declared in frames'); failed++; }
+rmSync(timingBad, { recursive: true, force: true });
+
 // Machine-output contract.
 try {
   const jsonOut = execSync(`node ${join(here, 'inoculate.mjs')} ${clean} --no-lock --no-write --json`, { stdio: 'pipe' }).toString();
@@ -343,6 +405,70 @@ w(blocky, 'logs/reports/memory-manifest.json', JSON.stringify({
 }));
 if (!/^immune\s+memory-store-complete/m.test(run(blocky))) { console.error('memory-store-complete flagged a complete store for expanding blocks into rows'); failed++; }
 rmSync(blocky, { recursive: true, force: true });
+
+// self-grading-check stays silent where the flag comes from the tree (a literal, or left to the register), and fires on
+// each one-step shape: a shared variable (not bad / bad), and a value the same function grades as a result.
+const graded = mkdtempSync(join(tmpdir(), 'cvaa-graded-')); CLEAN(graded);
+const rulesHead = ['def chk(name, ok, pkg, built=None, **detail):', '    return {"check": name, "ok": bool(ok), "built": built}', ''];
+w(graded, 'tests/test_rules.py', [...rulesHead, 'def test_h13(sc):', '    bad = sc["bad"]', '    a = sc["a"]',
+  '    chk("unknown never 33 kV", not bad, "WP15", built=True, flagged=bad)', '    chk("compass on screen", a, "WP27")',
+  '    chk("compass turns", sc["turns"], "WP27", built=None)', ''].join('\n'));
+if (!/^immune\s+self-grading-check/m.test(run(graded))) { console.error('self-grading-check flagged flags taken from the tree'); failed++; }
+for (const [label, body] of [
+  ['a shared variable', ['def test_h13(sc):', '    bad = sc["bad"]', '    chk("unknown never 33 kV", not bad, "WP15", built=False if bad else True)']],
+  ['a value graded in the same function', ['def test_h0(sc):', '    s = sc["s"]', '    chk("sat default", s, "WP09")', '    chk("wire", sc["w"], "WP18", built=s)']],
+  ['a variable assigned from the observation', ['def test_h15(sc):', '    L = sc["L"]', '    built = bool(L.get("items"))', '    chk("next works", L.get("next"), "WP16", built=built)']],
+]) {
+  w(graded, 'tests/test_rules.py', [...rulesHead, ...body, ''].join('\n'));
+  if (!/^FAIL\s+self-grading-check/m.test(run(graded))) { console.error(`self-grading-check missed ${label}`); failed++; }
+}
+rmSync(graded, { recursive: true, force: true });
+
+// ready-applies-on-head: a READY proven on the head of the tree under test is immune; the same line naming the commit
+// before the head (the candidate moved on after the check) fires, and so does an apply line with no commit at all.
+const ready = mkdtempSync(join(tmpdir(), 'cvaa-ready-')); CLEAN(ready);
+w(ready, 'pkg/READY', 'pkg/A7 READY. Hunks: HUNKS/a.diff.\n'); gitify(ready, '202612062121');
+const firstSha = execSync('git rev-parse HEAD', { cwd: ready }).toString().trim();
+execSync('git commit -q --allow-empty -m "202612062122: another package lands first"', { cwd: ready, stdio: 'pipe' });
+const headSha = execSync('git rev-parse HEAD', { cwd: ready }).toString().trim();
+w(ready, 'pkg/READY', `pkg/A7 READY. Hunks: HUNKS/a.diff.\ngit apply --check on train/4-pre ${headSha.slice(0, 7)}: clean\n`);
+if (!/^immune\s+ready-applies-on-head/m.test(run(ready))) { console.error('ready-applies-on-head flagged a READY proven on the head'); failed++; }
+w(ready, 'pkg/READY', `pkg/A7 READY. Hunks: HUNKS/a.diff.\ngit apply --check on train/4-pre ${firstSha.slice(0, 7)}: clean\n`);
+if (!/^FAIL\s+ready-applies-on-head/m.test(run(ready))) { console.error('ready-applies-on-head missed a READY proven on a head that has moved'); failed++; }
+w(ready, 'pkg/READY', 'pkg/A7 READY. Hunks: HUNKS/a.diff.\nchecked: applies clean on the tree as of now\n');
+if (!/^FAIL\s+ready-applies-on-head/m.test(run(ready))) { console.error('ready-applies-on-head missed an apply line with no commit'); failed++; }
+rmSync(ready, { recursive: true, force: true });
+
+// Healthy controls for the C5 pair: a dispatcher that keeps the nearest answer, and a live claim that names the generation.
+const healthy = mkdtempSync(join(tmpdir(), 'cvaa-c5-healthy-')); CLEAN(healthy);
+w(healthy, 'tools/explore/theme/pilot.js', 'function tapAt(sx, sy) {\n  var best = null;\n  for (var i = layers.length - 1; i >= 0; i--) {\n    var l = layers[i], r = null; if (l.visible === false || !l.pick) continue;\n    r = l.' + 'pick(sx, sy, view);\n    if (r && (!best || r.d < best.d)) best = r;\n  }\n  if (best) { showCard(best); return; }\n}\n');
+w(healthy, 'SESSIONS/s/SWARM/reports/W4.md', '# W4\nThe live GridAtlas (generation 202611222343) has the GRID and SUBS chips.\nThe dock is not in the live GridAtlas; it is in preview generations.\n');
+const healthyOut = run(healthy);
+for (const name of ['nearest-tap-wins-across-layers', 'live-names-the-generation']) if (!new RegExp(`^immune\\s+${name}`, 'm').test(healthyOut)) { console.error(`${name} did not stay silent on its healthy control`); failed++; }
+rmSync(healthy, { recursive: true, force: true });
+// order-never-overwritten must stay silent on the cure and on ordinary edits: the same overwrite with the
+// first text put back and the second kept in a sibling file (what RELAY-1850 and RELAY-1850-A8 became), and an
+// order whose title was reworded with its body kept (SUN-1's retitle).
+{
+  const healed = mkdtempSync(join(tmpdir(), 'cvaa-order-healed-')); CLEAN(healed); DISEASED['order-never-overwritten'](healed);
+  const first = '# Relay 1850Z: B06 built, a fourth browser run granted\n\nB06 is on pkg/B06 at e69f3e0.\nThe coordinator grants one more run.\nGreen: enqueue. Red: send the images.\n';
+  w(healed, 'SESSIONS/s/orders/RELAY-1850-A8.md', '# Relay 1850Z: A8 first two commits\n\nA8 has two commits on pkg/A8.\nWP01 takes them before the rules step.\n\nErratum: first written over RELAY-1850.md; restored.\n');
+  w(healed, 'SESSIONS/s/orders/RELAY-1850.md', first);
+  w(healed, 'SESSIONS/s/orders/SUN-1.md', '# SUN-1: the swarm as a universe\n\nline one of the order\nline two of the order\nline three of the order\n');
+  execSync('git add . && git commit -q -m "202612061851: restore"', { cwd: healed, stdio: 'pipe' });
+  w(healed, 'SESSIONS/s/orders/SUN-1.md', '# SUN-1: the swarm as clusters\n\nline one of the order\nline two of the order\nline three of the order\nline four added\n');
+  execSync('git add . && git commit -q -m "202612061852: retitle"', { cwd: healed, stdio: 'pipe' });
+  if (!/^immune\s+order-never-overwritten/m.test(run(healed))) { console.error('order-never-overwritten flagged a restored relay or a retitled order'); failed++; }
+  rmSync(healed, { recursive: true, force: true });
+}
+// unknown-never-zero-in-code: a reviewed line marked unknown-ok, and a null-keeping class function, stay silent.
+{
+  const ok = mkdtempSync(join(tmpdir(), 'cvaa-unknown-ok-')); CLEAN(ok);
+  w(ok, 'pilot-a.js', 'function cls(kv) { kv = +kv; if (!(kv > 0)) return null; return kv >= 350 ? 400 : 33; }\n');
+  w(ok, 'pilot-b.js', 'S.minKv = ' + '+t.getAttribute("data-kv") |' + '| 0; // unknown-ok: a threshold of 0 means every voltage\n');
+  if (!/^immune\s+unknown-never-zero-in-code/m.test(run(ok))) { console.error('unknown-never-zero-in-code flagged a null-keeping class or an unknown-ok line'); failed++; }
+  rmSync(ok, { recursive: true, force: true });
+}
 
 // Baseline generator preserves policy, refuses fail-closed findings and never widens a ratchet.
 const baseline = mkdtempSync(join(tmpdir(), 'cvaa-baseline-')); CLEAN(baseline); DISEASED['chaining-token'](baseline);

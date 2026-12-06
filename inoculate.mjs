@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync, existsSync, statSync, writeFileSync, appendFileSync, renameSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execSync } from 'node:child_process';
+import { execSync, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -345,14 +345,182 @@ function buildContext(root) {
     }
     return { sources, truncated };
   })();
+  /* Self-grading checks and stale READY records (vaccines 202612062120 and 202612062121, swarm of 6 December 2026).
+     One bounded walk, any depth. checkSources: test files (test_*.py, *_test.py, test*.mjs/js, *.test.*, *.spec.*) that
+     DEFINE a helper taking both a result and an expected-failure flag, whole, 512 KB a file, 6 MB in all, because the
+     repo-wide `loops` read stops at 192 KB a file and its budget is gone before a deep test folder. readyRecords: files
+     named READY, READY.md or READY.txt, 64 KB a file, 400 files. Data only; the antibodies open nothing. */
+  const { checkSources, readyRecords } = (() => {
+    const SKIP = /(^|\/)(\.git|node_modules|__pycache__|\.venv|venv|\.tox|dist|build|vendor|coverage|\.mypy_cache|\.pytest_cache|\.next|target)$/;
+    const TEST = /^(test_[\w.-]*\.py|[\w.-]+_test\.py|test[\w.-]*\.m?js|[\w.-]+\.(test|spec)\.m?js)$/;
+    const HELPER = /(?:\bdef\s+\w+\s*\(|\bfunction\s+\w+\s*\(|\b\w+\s*=\s*(?:async\s*)?\()[^)]*\b(?:built|expected|expect|xfail|pending|known|waiting|landed)\s*=/;
+    const READY = /^READY(\.(md|txt))?$/i;
+    const sources = {}, ready = []; let budget = 6 * 1024 * 1024, tests = 0, truncated = false, seen = 0;
+    const walk = dir => {
+      let entries; try { entries = readdirSync(join(root, dir || '.')); } catch { return; }
+      for (const f of entries.sort()) {
+        const rel = dir ? `${dir}/${f}` : f;
+        if (SKIP.test(rel)) continue;
+        let st; try { st = statSync(join(root, rel)); } catch { continue; }
+        if (st.isDirectory()) { walk(rel); continue; }
+        if (++seen > 50000) { truncated = true; return; }
+        if (TEST.test(f)) {
+          tests++;
+          if (st.size > 512 * 1024) { truncated = true; continue; }
+          let text; try { text = read(rel); } catch { continue; }
+          if (!HELPER.test(text)) continue;
+          if (budget - st.size < 0) { truncated = true; continue; }
+          sources[rel] = text; budget -= st.size;
+        } else if (READY.test(f) && st.size <= 64 * 1024 && ready.length < 400) {
+          try { ready.push({ path: rel, text: read(rel) }); } catch {}
+        }
+      }
+    };
+    walk('');
+    return { checkSources: { sources, tests, truncated }, readyRecords: ready };
+  })();
+  /* Test runs as written down (owner addendum 33, VACCINE-5 lane C2, 6 December 2026; vaccines
+     wrapper-exits-with-test-status and browser-suite-only-through-queue). Shell scripts are not in `loops`
+     (code and text only), and in a link repository the commands agents copy sit deep under SESSIONS/, past
+     the `loops` budget. So, bounded and data only: the text of every .sh/.bash file (192 KB a file, 2 MB in
+     all); every line that names pytest or playwright in Markdown, text, YAML, shell and Makefiles (512 KB a
+     file, 2,000 lines kept, 400 characters a line); and the text of the Python test files and conftest.py
+     files (512 KB a file, 4 MB in all), so an antibody can tell which suites start a browser. */
+  const tests = (() => {
+    const SKIP = /(^|\/)(\.git|node_modules|__pycache__|\.venv|venv|\.tox|dist|build|vendor|coverage|\.mypy_cache|\.pytest_cache|\.next|target)$/;
+    const SHELL = /\.(sh|bash)$/, LINES = /(\.(md|txt|ya?ml|sh|bash|mk)|^Makefile)$/, PY = /^(test_[^/]*|[^/]*_test|conftest)\.py$/;
+    const CMD = /\b(pytest|playwright)\b/;
+    const shells = {}, python = {}, lines = [];
+    let shellBudget = 2 * 1024 * 1024, pyBudget = 4 * 1024 * 1024, files = 0, truncated = false;
+    const walk = dir => {
+      let entries; try { entries = readdirSync(join(root, dir || '.')); } catch { return; }
+      for (const f of entries.sort()) {
+        const rel = dir ? `${dir}/${f}` : f;
+        if (SKIP.test(rel)) continue;
+        let st; try { st = statSync(join(root, rel)); } catch { continue; }
+        if (st.isDirectory()) { walk(rel); continue; }
+        if (!SHELL.test(f) && !LINES.test(f) && !PY.test(f)) continue;
+        if (++files > 20000) { truncated = true; return; }
+        if (st.size > 512 * 1024) continue;
+        let text; try { text = read(rel); } catch { continue; }
+        if (SHELL.test(f) && st.size <= 192 * 1024) { if (shellBudget - st.size < 0) truncated = true; else { shells[rel] = text; shellBudget -= st.size; } }
+        if (PY.test(f)) { if (pyBudget - st.size < 0) truncated = true; else { python[rel] = text; pyBudget -= st.size; } }
+        if (LINES.test(f) && CMD.test(text)) { const ls = text.split('\n'); for (let i = 0; i < ls.length; i++) if (CMD.test(ls[i])) { if (lines.length >= 2000) { truncated = true; break; } lines.push({ path: rel, line: i + 1, text: ls[i].slice(0, 400) }); } }
+      }
+    };
+    walk('');
+    return { shells, python, lines, truncated };
+  })();
+  /* Order and relay records (order-never-overwritten; neural-link RELAY-1850 erratum, 6 December 2026). Two
+     writers filing in the same minute chose the same name and the second replaced the first. A snapshot holds only
+     the survivor, so the history is read here: every version of every tracked orders/*.md or RELAY-*.md that a
+     commit modified, and for each modification that changed the title line and kept under half of the earlier
+     version's lines, whether the replaced text still lives in a file of the same folder. git runs with an argument
+     list, never a shell, because the paths come from the repository under inspection. Bounded: 300 files, the last
+     60 versions of each. The antibody opens nothing. */
+  const orders = (() => {
+    if (!gitAvailable) return null;
+    const git = (...a) => { try { return execFileSync('git', a, { cwd: root, stdio: 'pipe', maxBuffer: 64 * 1024 * 1024 }).toString(); } catch { return null; } };
+    const isOrder = p => /(^|\/)orders\/[^/]+\.md$/.test(p) || /(^|\/)RELAY-[^/]+\.md$/.test(p);
+    const tracked = (git('ls-files', '-z') || '').split('\0').filter(isOrder);
+    if (!tracked.length) return null;
+    const spec = [':(glob)**/orders/*.md', ':(glob)**/RELAY-*.md'];
+    const changedAll = [...new Set((git('log', '--format=', '--diff-filter=M', '--name-only', '--', ...spec) || '').split('\n').filter(p => p && isOrder(p)))].sort();
+    const changed = changedAll.slice(0, 300);
+    const lineSet = t => new Set(t.split('\n').map(l => l.trim()).filter(l => l.length > 3));
+    const kept = (a, b) => { const A = lineSet(a); if (!A.size) return 1; const B = lineSet(b); let n = 0; for (const l of A) if (B.has(l)) n++; return n / A.size; };
+    const title = t => (t.split('\n').find(l => l.trim()) || '').trim().slice(0, 120);
+    const now = new Map(); const current = p => { if (!now.has(p)) { let t = ''; try { t = read(p); } catch {} now.set(p, t); } return now.get(p); };
+    const events = [];
+    for (const p of changed) {
+      const shas = (git('log', '--reverse', '--format=%H', '--', p) || '').split('\n').filter(Boolean).slice(-60);
+      let prev = null;
+      for (const sha of shas) {
+        const text = git('show', `${sha}:${p}`);
+        if (text === null) { prev = null; continue; }
+        if (prev && title(prev.text) !== title(text)) {
+          const k = kept(prev.text, text);
+          if (k < 0.5) {
+            const dir = p.slice(0, p.lastIndexOf('/') + 1);
+            const recovered = tracked.filter(q => q.startsWith(dir) && !q.slice(dir.length).includes('/')).find(q => kept(prev.text, current(q)) >= 0.5) || null;
+            events.push({ path: p, lost: prev.sha.slice(0, 7), by: sha.slice(0, 7), lostTitle: title(prev.text), newTitle: title(text), kept: Math.round(k * 100), recovered });
+          }
+        }
+        prev = { sha, text };
+      }
+    }
+    return { tracked: tracked.length, changed: changedAll.length, truncated: changedAll.length > changed.length, events, shallow };
+  })();
   const commits = (sh("git log --format=%H%x09%an%x09%aI%x09%s -200") || "").split("\n").filter(Boolean).map(l => { const [sha, author, date, subject] = l.split("\t"); return { sha, author, date, subject, generation: (subject.match(/^(\d{12})/) || [])[1] || null, bot: /noreply|bot|\[bot\]/.test(author + (sh(`git log -1 --format=%ae ${sha}`) || "")) }; });
   const registry = vaccines.map(v => ({ file: v.file, ...v.meta, code: v.code }));
-  return { scopes, workflows, controlContracts, gpuReuse, pointer, pointerPath, liveSet, rollbackDrills, memoryManifest, rootDirs, config, checksums, cartridgeHashes, stateFresh, files, star, cells, loops, kuiper, k1, postFlag, sessions, registry, commits, shallow, gitAvailable, commitCount, exists: null };
+  return { scopes, workflows, controlContracts, gpuReuse, pointer, pointerPath, liveSet, rollbackDrills, memoryManifest, rootDirs, config, checksums, cartridgeHashes, stateFresh, files, star, cells, loops, kuiper, k1, postFlag, sessions, checkSources, readyRecords, tests, orders, registry, commits, shallow, gitAvailable, commitCount, exists: null };
 }
 const ctx = buildContext(target);
+/* Test files, read on their own budget (browser-tests-wait-on-condition, gesture-gaps-in-milliseconds; VACCINE-5
+   lane C3, 6 December 2026). The repo-wide budget in `loops` is spent before tools/explore/theme/ in a current
+   cosmic tree (19 of 40 test files missing), and a rule that counts test lines must see every test file or say
+   it did not. Test-named files only (test_*.py|mjs|cjs|js|ts, *_test.py, *.spec.*, *.test.*, conftest.py),
+   192 KB a file, 4 MB in all; `truncated` and `oversize` let the antibody refuse to call a partial read immune. */
+ctx.timing = (() => {
+  const SKIP = /(^|\/)(\.git|node_modules|__pycache__|\.venv|venv|\.tox|dist|build|vendor|coverage|\.mypy_cache|\.pytest_cache|\.next|target)$/;
+  const TEST = /(^|\/)(test_[^/]*\.(py|mjs|cjs|js|ts)|[^/]*_test\.py|[^/]*\.(spec|test)\.(mjs|cjs|js|ts)|conftest\.py)$/;
+  const tests = {}; let budget = 4 * 1024 * 1024, seen = 0, oversize = 0, truncated = false;
+  const walk = dir => {
+    let entries; try { entries = readdirSync(join(target, dir || '.')); } catch { return; }
+    for (const f of entries.sort()) {
+      const rel = dir ? `${dir}/${f}` : f;
+      if (SKIP.test(rel)) continue;
+      let st; try { st = statSync(join(target, rel)); } catch { continue; }
+      if (st.isDirectory()) { walk(rel); continue; }
+      if (!TEST.test(rel)) continue;
+      seen++;
+      if (st.size > 192 * 1024) { oversize++; continue; }
+      if (budget - st.size < 0) { truncated = true; continue; }
+      try { tests[rel] = readFileSync(join(target, rel), 'utf8'); budget -= st.size; } catch { oversize++; }
+    }
+  };
+  walk('');
+  return { tests, seen, oversize, truncated };
+})();
 const existsList = new Set(); // antibodies get an exists() built from a snapshot, not the fs
 const snapshot = (function walk(dir, prefix = '') { for (const f of readdirSync(dir)) { if (f === '.git' || f === 'node_modules') continue; const p = join(dir, f); const rel = prefix + f; existsList.add(rel); if (statSync(p).isDirectory()) walk(p, rel + '/'); } return existsList; })(target);
 ctx.paths = [...snapshot];
+/* Taps and live claims (nearest-tap-wins-across-layers, live-names-the-generation; VACCINE-5 lane C5, 6 December
+   2026). One bounded walk, any depth, because the repo-wide `loops` budget is spent before tools/explore/theme/ in a
+   cosmic tree and before SESSIONS/<session>/<swarm>/reports/ in the link repository. taps: the whole text of every
+   script (.js, .mjs, .cjs, .ts; not test files) that calls `.pick(`, 1 MB a file, 8 MB in all. liveLines: every line of
+   Markdown or text that carries the word "live", 1 MB a file, 20,000 lines kept, 400 characters a line. `truncated`
+   lets an antibody refuse to call a partial read immune. Data only; the antibodies open nothing. */
+const { taps, liveLines } = (() => {
+  const SKIP = /(^|\/)(\.git|node_modules|__pycache__|\.venv|venv|\.tox|dist|build|vendor|coverage|\.mypy_cache|\.pytest_cache|\.next|target)$/;
+  const SCRIPT = /\.(m?js|cjs|ts)$/, TEST = /(^|\/)(test_[^/]*|[^/]*\.(test|spec)\.[^/]*)$/, PROSE = /\.(md|txt)$/;
+  const scripts = {}, lines = []; let budget = 8 * 1024 * 1024, tapsTruncated = false, linesTruncated = false, scanned = 0;
+  const walk = dir => {
+    let entries; try { entries = readdirSync(join(target, dir || '.')); } catch { return; }
+    for (const f of entries.sort()) {
+      const rel = dir ? `${dir}/${f}` : f;
+      if (SKIP.test(rel)) continue;
+      let st; try { st = statSync(join(target, rel)); } catch { continue; }
+      if (st.isDirectory()) { walk(rel); continue; }
+      const script = SCRIPT.test(f) && !TEST.test(rel), prose = PROSE.test(f);
+      if (!script && !prose) continue;
+      if (st.size > 1024 * 1024) { if (script) tapsTruncated = true; else linesTruncated = true; continue; }
+      let text; try { text = readFileSync(join(target, rel), 'utf8'); } catch { continue; }
+      scanned++;
+      if (script) {
+        if (!/\.pick\s*\(/.test(text)) continue;
+        if (budget - st.size < 0) { tapsTruncated = true; continue; }
+        scripts[rel] = text; budget -= st.size;
+      } else if (/\blive\b/i.test(text)) {
+        const ls = text.split('\n');
+        for (let i = 0; i < ls.length; i++) if (/\blive\b/i.test(ls[i])) { if (lines.length >= 20000) { linesTruncated = true; break; } lines.push({ path: rel, line: i + 1, text: ls[i].slice(0, 400) }); }
+      }
+    }
+  };
+  walk('');
+  return { taps: { sources: scripts, truncated: tapsTruncated, scanned }, liveLines: { lines, truncated: linesTruncated } };
+})();
+ctx.taps = taps; ctx.liveLines = liveLines;
 
 // ---- 3. run each antibody in a child process: Node permission model (no fs, no child_process),
 //         inside a network namespace when unshare is available (no sockets), 5 s cap, empty env ----
