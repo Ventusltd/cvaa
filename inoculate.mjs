@@ -322,9 +322,32 @@ function buildContext(root) {
     for (const [rel, text] of Object.entries(sources)) { const ls = text.split('\n'); for (let i = 0; i < ls.length && out.length < 200; i++) if (LOWER.test(ls[i]) && !UPPER.test(ls[i])) out.push({ path: rel, line: i + 1 }); }
     return out;
   })();
+  /* Multi-agent session records (neural-link SESSIONS/<session>/, owner-filed vaccines 202612060144 to
+     202612060153). The repo-wide text budget in `loops` is spent long before SESSIONS/ in a large link
+     repository, so the session records get their own bounded read: the Markdown files of each session folder
+     and of its CARRY/OUTBOX-SNAPSHOT/ and outbox/ folders, 192 KB a file, 4 MB in all. */
+  const sessions = (() => {
+    if (!exists('SESSIONS')) return null;
+    const sources = {}; let budget = 4 * 1024 * 1024, truncated = false;
+    for (const s of list('SESSIONS').sort()) {
+      for (const sub of ['', '/CARRY/OUTBOX-SNAPSHOT', '/outbox']) {
+        const d = `SESSIONS/${s}${sub}`;
+        let isDir = false; try { isDir = statSync(join(root, d)).isDirectory(); } catch {}
+        if (!isDir) continue;
+        for (const f of list(d).sort()) {
+          if (!f.endsWith('.md')) continue;
+          const p = `${d}/${f}`; let st; try { st = statSync(join(root, p)); } catch { continue; }
+          if (!st.isFile() || st.size > 192 * 1024) continue;
+          if (budget - st.size < 0) { truncated = true; continue; }
+          try { sources[p] = read(p); budget -= st.size; } catch {}
+        }
+      }
+    }
+    return { sources, truncated };
+  })();
   const commits = (sh("git log --format=%H%x09%an%x09%aI%x09%s -200") || "").split("\n").filter(Boolean).map(l => { const [sha, author, date, subject] = l.split("\t"); return { sha, author, date, subject, generation: (subject.match(/^(\d{12})/) || [])[1] || null, bot: /noreply|bot|\[bot\]/.test(author + (sh(`git log -1 --format=%ae ${sha}`) || "")) }; });
   const registry = vaccines.map(v => ({ file: v.file, ...v.meta, code: v.code }));
-  return { scopes, workflows, controlContracts, gpuReuse, pointer, pointerPath, liveSet, rollbackDrills, memoryManifest, rootDirs, config, checksums, cartridgeHashes, stateFresh, files, star, cells, loops, kuiper, k1, postFlag, registry, commits, shallow, gitAvailable, commitCount, exists: null };
+  return { scopes, workflows, controlContracts, gpuReuse, pointer, pointerPath, liveSet, rollbackDrills, memoryManifest, rootDirs, config, checksums, cartridgeHashes, stateFresh, files, star, cells, loops, kuiper, k1, postFlag, sessions, registry, commits, shallow, gitAvailable, commitCount, exists: null };
 }
 const ctx = buildContext(target);
 const existsList = new Set(); // antibodies get an exists() built from a snapshot, not the fs

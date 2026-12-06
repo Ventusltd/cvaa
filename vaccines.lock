@@ -46,5 +46,15 @@
   "202611021044-kuiper-belt-released-folder-frozen.md": "212a055c584bb3cfc36e56b840f47ba53d316d6d06654a6ff2b9b320c08d22d3",
   "202611021045-kuiper-belt-data-stamp-is-the-page-stamp.md": "684a1afc8ef0b2d10a46e500096470970409045a3293dac4faa0bace403a456a",
   "202611021046-kuiper-belt-record-paths-not-prose.md": "2083bc51e8ca0e4897b1993c934327524227f218b359f474e9c5bb1097b50176",
-  "202611280012-legal-evidence-screening.md": "baa5c058656475c57bf08378186555bfff8c5a8e08a6eaceb8b9d6f2f6b8713c"
+  "202611280012-legal-evidence-screening.md": "baa5c058656475c57bf08378186555bfff8c5a8e08a6eaceb8b9d6f2f6b8713c",
+  "202612060144-brief-in-repo-before-spawn.md": "f17a8a893e8e2d8057b63befabbd1e5d42f5d743b2cff7f4eab7be728b3221c3",
+  "202612060145-handback-has-two-anchors.md": "af30dc423cf036e614152b88214708a34bf6c9bc091ab09c8f2fbeabede093fb",
+  "202612060146-decision-is-a-dated-signed-record.md": "0334bc3c1a182c759f41db8c161c6363be87f59c41dbe597c9e1ef8f4b3e8d3c",
+  "202612060147-continuity-first-2048.md": "4e7600760bb4c5cd72a4691d66a090312f2ab4d4a1e54f2c347ff0c8b145862e",
+  "202612060148-one-committer-per-tree.md": "2c33c44af53d2b1ce7cad5e4a748f4c413cf5af145ccabebb12874cbcd9bc6c1",
+  "202612060149-no-tmp-as-evidence.md": "6a0b0314f4142a8129f1e20dd2f3a5dba378b2957d8f4d4cfc27586457a75625",
+  "202612060150-working-tree-is-not-memory.md": "4f3f4a9826d35ca1565f9ba93c20572432ce7e3f8f663c4ada64a01c259efff8",
+  "202612060151-grid-first-for-agents.md": "2afc4d7e3a875fb76c0f930f93cd2c1ac2c60f0a71857f18eb7b46682b628af9",
+  "202612060152-live-means-read-back.md": "2d7126134525f2e70349ff87a46dc62ce06c2e222983b715b8703d65b31b8874",
+  "202612060153-unknown-never-zero-in-records.md": "b2251fdf6b150e719f73a8a218990026a454a1ff0ac49a85307fe60cff8434b2"
 }

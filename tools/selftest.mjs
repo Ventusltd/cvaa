@@ -182,6 +182,18 @@ const DISEASED = {
     w(r, 'wafer/pilot.mjs', 'const big = rv.unit === "kW" && rv.value > 100; if (big) say("above 100 kW: a chartered electrical engineer must sign");\n');
   },
   // A page that says the dots compute, in a repository where the proof has never run.
+  // Multi-agent session records (owner-filed 2026-12-06 01:34 Europe/London, V1 to V10). One planted
+  // SESSIONS/<session>/ folder per vaccine; the clean fixture has no SESSIONS/, so each reports a skip there.
+  'brief-in-repo-before-spawn': r => w(r, 'SESSIONS/s/ROSTER.md', 'AGENT-01 | player | /tmp/vk/1/ | 15:00Z\n'),
+  'handback-has-two-anchors': r => { w(r, 'SESSIONS/s/RELAY-LOG.md', '- 2026-12-05 16:00 UTC | AGENT-01 | FINDING | 0123456789abcdef |\n'); w(r, 'SESSIONS/s/CARRY/OUTBOX-SNAPSHOT/AGENT-02.md', '[AGENT-02 -> ALL]\nTYPE: HANDOFF\n'); },
+  'decision-is-a-dated-signed-record': r => w(r, 'SESSIONS/s/DECISIONS.md', '| D1 | licence wording | owner | UNTRACKED cosmic file |\n'),
+  'continuity-first-2048': r => w(r, 'SESSIONS/s/CONTINUITY.md', '# continuity\n' + 'x'.repeat(2100) + '\n<!-- CVAA:CONTINUITY:START -->\nmain abc1234\n<!-- CVAA:CONTINUITY:END -->\n'),
+  'one-committer-per-tree': r => w(r, 'SESSIONS/s/ROSTER.md', 'AGENT-01 | sole cosmic committer | repo/a | 15:00Z\nAGENT-02 | sole cosmic committer | repo/b | 15:01Z\n'),
+  'no-tmp-as-evidence': r => w(r, 'SESSIONS/s/DECISIONS.md', '| D1 | 2026-12-05 21:00 | rule | owner | /tmp/vk/brief.md |\n'),
+  'working-tree-is-not-memory': r => w(r, 'SESSIONS/s/CONTINUITY.md', '# continuity\nIn flight: five agents.\n'),
+  'grid-first-for-agents': r => w(r, 'SESSIONS/s/PLAN.md', '# plan\n1. New ticker module.\n2. Advisor: the Earth radius is wrong.\n'),
+  'live-means-read-back': r => w(r, 'SESSIONS/s/CONTINUITY.md', '- main abc1234, live abc1234\n'),
+  'unknown-never-zero-in-records': r => w(r, 'SESSIONS/s/RELAY-LOG.md', '- relay round: 0 messages\n'),
   'cells-compute-or-say-programmable': r => {
     w(r, 'index.html', '<html><body><p>Every one of the dots computes the fault current of the network.</p></body></html>\n');
   },
