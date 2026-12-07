@@ -47,6 +47,7 @@ const CLEAN = root => {
   }));
 };
 const DISEASED = {
+  'satnav-playwright-offline-pin': r => w(r, '.github/workflows/pr-file-size-guard.yml', 'on: push\npermissions: contents: read\njobs:\n  a:\n    steps:\n      - run: pip install playwright==1.63.0\n      - run: python tools/satnav/test.py\n'),
   'legal-evidence-screening': root => {
     const document = legalFixture();
     document.claim.actor = 'synthetic developer without recorded authority';
