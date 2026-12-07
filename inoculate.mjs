@@ -575,9 +575,11 @@ ctx.droneView = (() => {
       }
     } catch {}
     try { drawn = JSON.parse(readFileSync(join(dir, 'drawn.json'), 'utf8')); } catch {}
+    let look = null;
+    try { const raw = readFileSync(join(dir, 'look.json')); if (raw.length <= 2 * 1024 * 1024) look = JSON.parse(raw.toString('utf8')); } catch {}
     try { buildSha = JSON.parse(readFileSync(join(dir, 'build.json'), 'utf8')).sha || null; } catch {}
     try { const html = readFileSync(join(dir, 'index.html'), 'utf8'); hasIndex = true; absLive = (html.match(/(?:["'(]\/explore-code\/pilot\/|["'(]\.\.\/pilot\/)/g) || []).length; } catch {}
-    return { buildSha, hasIndex, absLive, manifest, drawn: drawn || (manifest && manifest.drawn) || null };
+    return { buildSha, hasIndex, absLive, manifest, drawn: drawn || (manifest && manifest.drawn) || null, look };
   };
   for (const root of ['', 'explore-code', '_site/explore-code', 'site/explore-code', '_site', 'site']) {
     const base = root ? join(target, root) : target;
@@ -609,7 +611,21 @@ ctx.droneView = (() => {
     loaded: /pilot-pylons\.js/.test(html) || /['"]pylons['"]/.test(inject) || /pilot-pylons/.test(need),
     lattice: /function\s+lattice\s*\(/.test(pj), attach: /function\s+attach\s*\(/.test(pj),
     latticeDrawn: /lattice\s*\(\s*\w+\s*\)\s*\.\s*forEach/.test(pj), api: /PILOT\.pylons|P\.pylons\s*=/.test(pj),
+    // honesty (TF20's proposal 5): a mapped point is not a surveyed pylon, and the label, the note and the layer title say so
+    estimated: { label: /\b(?:var|let|const)\s+LABEL\s*=\s*['"`][^\n]*estimated positions?/i.test(pj), note: /\b(?:var|let|const)\s+NOTE\s*=\s*['"`][^\n]*estimated positions?/i.test(pj),
+      title: /\btitle\s*:\s*['"`][^\n]*estimated positions?/i.test(pj) },
   };
+  // the owner's dark view look (owner addendum 61): the approved reference, its history, and the headless guard that measures it
+  {
+    const REFP = `${T}/preserve/dark-view-look.json`, rt = rd(REFP, 2 * 1024 * 1024), gt = rd(`${T}/headless/test_dark_view_look.mjs`, 512 * 1024);
+    let ref = null, refError = null;
+    if (rt !== null) { try { ref = JSON.parse(rt); } catch (e) { refError = `does not parse: ${String(e && e.message).slice(0, 100)}`; } }
+    out.look = { path: REFP, present: rt !== null, ref, refError, guard: { present: gt !== null, readsRef: gt !== null && /dark-view-look\.json/.test(gt) }, commits: [] };
+  }
+  // ---- the card says the model is not live (TF20's proposal 2): the words in the two card sources
+  const NOTLIVE = /Illustrative public-data model;?\s*not live/i;
+  const gridSrc = rd(`${T}/pilot-grid.js`, 4 * 1024 * 1024), coreSrc = rd(`${T}/pilot.js`, 4 * 1024 * 1024);
+  out.notLive = { grid: gridSrc === null ? null : NOTLIVE.test(gridSrc), core: coreSrc === null ? null : NOTLIVE.test(coreSrc) };
   // ---- a state file an agent reads (rule 8)
   for (const p of [`${T}/pilot-state.md`, `${T}/DRONE-VIEW-STATE.md`, `${T}/STATE.md`, 'tools/explore/DRONE-VIEW-STATE.md']) { const t = rd(p, 256 * 1024); if (t !== null) out.state.push({ path: p, head: t.slice(0, 4000) }); }
   // ---- history
@@ -620,6 +636,13 @@ ctx.droneView = (() => {
     const [sha, subject] = l.split('\t'); let generation = null;
     try { generation = JSON.parse(git('show', `${sha}:${T}/pilot-live.json`) || 'null')?.generation ?? null; } catch {}
     out.pointerCommits.push({ sha, subject, generation, body: (git('log', '-1', '--format=%b', sha) || '').slice(0, 2000), files: show(sha).slice(0, 200) });
+  }
+  if (out.look) {
+    let cur = null;
+    for (const l of (git('log', '-60', '--format=@%H%x09%s', '--name-status', '--', out.look.path) || '').split('\n')) {
+      if (l.startsWith('@')) { const [sha, subject] = l.slice(1).split('\t'); cur = { sha, subject, status: '' }; out.look.commits.push(cur); }
+      else if (cur && /^[AMDR]\d*\t/.test(l)) cur.status = l[0];
+    }
   }
   const TESTSPEC = [':(glob)tools/explore/**/test_*.py', ':(glob)tools/explore/**/test_*.mjs', ':(glob)tools/explore/**/test_*.js'];
   for (const l of (git('log', '-150', '--no-merges', '--format=%H%x09%s', '--', ...TESTSPEC) || '').split('\n').filter(Boolean)) {
@@ -690,6 +713,35 @@ ctx.droneView = (() => {
     if (removed >= 25 && removed - added >= 15) out.labelHistory.push({ sha, subject, removed, added });
   }
   return out;
+})();
+
+/* Model lines (TF20's proposals to IG4, 7 December 2026, VR-1 part B: honesty labels). One bounded walk over the
+   JavaScript sources, keeping only two kinds of line: a call that reads the ground or the terrain height
+   (queryTerrainElevation, getElevation, elevationAt, groundAt, terrainAt, heightAt, P.ground / PILOT.ground), and a
+   provenance tag (prov: '...', provenance: '...'). 1 MB a file, 64 MB in all, 60,000 files, 8,000 lines kept. Data
+   only; the antibodies open nothing. */
+ctx.modelLines = (() => {
+  const SKIP = /(^|\/)(\.git|node_modules|__pycache__|\.venv|venv|\.tox|dist|build|vendor|coverage|\.next|target)$/;
+  const JS = /\.(?:m?js|cjs)$/, KEEP = /queryTerrainElevation|getElevation|elevationAt|groundAt|terrainAt|heightAt|\b(?:P|PILOT)\.ground\b|\bprov(?:enance)?\s*[:=]\s*['"]/;
+  const lines = []; let budget = 64 * 1024 * 1024, files = 0, truncated = false;
+  const walk = dir => {
+    let es; try { es = readdirSync(join(target, dir || '.')); } catch { return; }
+    for (const f of es.sort()) {
+      const rel = dir ? `${dir}/${f}` : f;
+      if (SKIP.test(rel)) continue;
+      let st; try { st = statSync(join(target, rel)); } catch { continue; }
+      if (st.isDirectory()) { walk(rel); continue; }
+      if (!JS.test(f) || /\.min\.js$/.test(f)) continue;
+      if (++files > 60000 || st.size > 1024 * 1024) { truncated = true; continue; }
+      if ((budget -= st.size) < 0) { truncated = true; return; }
+      let t; try { t = readFileSync(join(target, rel), 'utf8'); } catch { continue; }
+      if (!KEEP.test(t)) continue;
+      const ls = t.split('\n');
+      for (let i = 0; i < ls.length; i++) if (KEEP.test(ls[i])) { if (lines.length >= 8000) { truncated = true; return; } lines.push({ path: rel, line: i + 1, text: ls[i].slice(0, 400) }); }
+    }
+  };
+  walk('');
+  return { lines, files, truncated };
 })();
 
 // ---- 3. run each antibody in a child process: Node permission model (no fs, no child_process),

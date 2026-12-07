@@ -15,7 +15,9 @@ import { createHash } from 'node:crypto';
 const here = dirname(dirname(fileURLToPath(import.meta.url)));
 const VACCINES = ['drone-live-equals-pointer', 'drone-generations-immutable', 'drone-rollback-is-a-pointer-move', 'drone-gate-before-deploy',
   'drone-no-test-weakened', 'drone-pylon-art-preserved', 'drone-phone-proof-two-engines', 'drone-preview-boots-from-own-link',
-  'drone-state-generated', 'preservation-manifest', 'rule-filter-empties-real-data', 'drone-ground-not-black', 'drone-labels-stay'];
+  'drone-state-generated', 'preservation-manifest', 'rule-filter-empties-real-data', 'drone-ground-not-black', 'drone-labels-stay',
+  'terrain-unknown-never-zero', 'card-says-not-live', 'model-provenance-tag', 'dark-view-look-preserved', 'pylon-positions-said-estimated'];
+const EXTRA_BREAKS = ['dark-view-look-preserved#site'];   // a second break for a vaccine with a tree half and a site half
 const w = (root, p, s) => { mkdirSync(join(root, p, '..'), { recursive: true }); writeFileSync(join(root, p), s); };
 const sha = b => createHash('sha256').update(b).digest('hex');
 const git = (root, ...a) => execFileSync('git', a, { cwd: root, stdio: 'pipe' }).toString();
@@ -25,8 +27,12 @@ const cmp = (a, b) => { const A = a.split('/'), B = b.split('/'); for (let i = 0
 const digest = dir => { const h = createHash('sha256'); for (const f of files(dir).sort(cmp)) h.update(f + '\0' + sha(readFileSync(join(dir, f))) + '\n'); return h.digest('hex'); };
 
 const A = '202612062330-aaaaaaa', B = '202612070010-bbbbbbb';
+const NOTLIVE = 'Illustrative public-data model; ' + 'not live.';
+const READ = 'P.gro' + 'und(lat, lon)', PROV = 'pr' + 'ov: ';
 const T = 'tools/explore/theme';
-const PYLONS = `(function () {\n  var P = window.PILOT; if (!P) return;\n  function lattice(g) { var S = []; return S; }\n  function attach(g) { var Q = []; return Q; }\n` +
+const LOOKREC = { poses: { start: { layers: { horizon: { 'stroke:156,219,255': { calls: 9, segs: 259 }, 'stroke:150,225,255': { calls: 1, segs: 64 } }, darkfx: { 'stroke:255,171,46': { calls: 1, segs: 11 } } },
+  labels: [{ text: 'London', rgb: '0,255,255', font: '700 Npx ui-monospace' }, { text: 'Leicester Square Substation', rgb: '255,255,255', font: '600 Npx ui-monospace' }] } } };
+const PYLONS = `(function () {\n  var P = window.PILOT; if (!P) return;\n  var LABEL = 'Pylons stand at the mapped points of overhead lines, at estimated positions';\n  var NOTE = 'Pylons stand at the mapped points: estimated positions, not surveyed.';\n  var layer = { id: 'pylons', title: 'Pylons at the mapped points (estimated positions)' };\n  function lattice(g) { var S = []; return S; }\n  function attach(g) { var Q = []; return Q; }\n` +
   `  function shape(kind) { var g = {}, S = [];\n    lattice(g).forEach(function (s) { S.push(s); });\n    return S; }\n  P.pylons = { shape: shape };\n})();\n`;
 const GATE_WF = `name: explore-code\non: push\npermissions:\n  contents: read\njobs:\n  gate:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: tools/explore/theme/ci.sh .\n` +
   `  build:\n    needs: gate\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/upload-pages-artifact@v3\n` +
@@ -42,6 +48,7 @@ function makeGeneration(ec, id, commitSha, extra, prevId, removed = [], rulings 
   for (const [f, t] of Object.entries(extra)) w(d, f, t);
   w(d, 'build.json', JSON.stringify({ sha: commitSha, built_utc: '2026-12-07T00:10:00Z' }));
   w(d, 'drawn.json', JSON.stringify(drawn));
+  w(d, 'look.json', JSON.stringify(LOOKREC));
   const fl = {}; for (const f of files(d)) fl[f] = sha(readFileSync(join(d, f)));
   const cart = Object.keys(fl).filter(f => /^pilot-.*\.js$/.test(f)).map(f => ({ file: f, sha256: fl[f] }));
   w(d, 'manifest.json', JSON.stringify({ schema: 'drone-view.generation-manifest.v1', generation: id, files: fl, cartridges: cart,
@@ -55,12 +62,18 @@ function clean() {
   w(root, 'README.md', '# scratch Drone View tree');
   w(root, `${T}/pilot.html`, '<script src="pilot.js"></script><script src="pilot-pylons.js"></script>');
   w(root, `${T}/pilot-pylons.js`, PYLONS);
+  w(root, `${T}/pilot-grid.js`, `function srcLine(kind) { return '<p>Source: GridAtlas. ${NOTLIVE}</p>'; }\n`);
+  w(root, `${T}/pilot.js`, `function showCard(h) { return h + '<p>${NOTLIVE}</p>'; }\nfunction groundOr(lat, lon) { var g = ${READ}; return g == null ? null : g; }\n`);
+  w(root, `${T}/grid-engine.mjs`, `export const block = { kind: 'pylon', ${PROV}'procedural' };\n`);
   w(root, `${T}/test_pilot_pylons.py`, 'def test_count():\n    n = 153\n    assert n >= 100\n');
   w(root, `${T}/ci_cvaa_baseline.tsv`, 'trillion-loop\t34\tx\ty\n');
   w(root, `${T}/test_pilot_tiles.py`, '# the ground is never black: a failed tile shows the offline ground\ndef test_ground():\n    assert 1\n');
   w(root, '.github/workflows/explore-code.yml', GATE_WF);
   w(root, '.github/workflows/drone-view-browser.yml', BROWSER_WF);
   commit(root, 'base');
+  w(root, `${T}/preserve/dark-view-look.json`, JSON.stringify({ schema: 'drone-view.dark-view-look.v1', owner: 'owner addendum 61', ...LOOKREC }));
+  w(root, `${T}/headless/test_dark_view_look.mjs`, `// compares the record with preserve/dark-view-look.json\n`);
+  commit(root, 'Drone View: the owner\'s dark view look, kept (owner addendum 61)');
   w(root, `${T}/test_pilot_pylons.py`, 'def test_count():\n    n = 153\n    assert n >= 120\n');   // a stricter bound: never a finding
   w(root, `${T}/ci_cvaa_baseline.tsv`, 'trillion-loop\t30\tx\ty\n');                          // a ratchet that fell
   commit(root, 'tests: stricter');
@@ -104,6 +117,12 @@ const BREAKS = {
   'preservation-manifest': r => { const p = join(ec(r), `pilot-${B}`, 'manifest.json'); const m = JSON.parse(readFileSync(p, 'utf8')); m.changes.removed = ['pilot-pylons.js']; writeFileSync(p, JSON.stringify(m)); },
   'rule-filter-empties-real-data': r => { writeFileSync(join(ec(r), `pilot-${B}`, 'drawn.json'), JSON.stringify({ 'thorpe-marsh/pylons': 0 })); },
   'drone-ground-not-black': r => { writeFileSync(join(ec(r), `pilot-${B}`, 'drawn.json'), JSON.stringify({ 'thorpe-marsh/pylons': 153, 'thorpe-marsh/labels': 12, ground: { 'thorpe-marsh-233m': { dark_fraction: 0.97 } } })); },
+  'terrain-unknown-never-zero': r => w(r, `${T}/pilot-walk.js`, `function eye(lat, lon) { return (${READ} ?` + `? 0) + 1.7; }\n`),
+  'card-says-not-live': r => w(r, `${T}/pilot-grid.js`, `function srcLine(kind) { return '<p>Source: GridAtlas.</p>'; }\n`),
+  'model-provenance-tag': r => w(r, `${T}/grid-engine.mjs`, `export const block = { kind: 'pylon', ${PROV}'real' };\n`),
+  'dark-view-look-preserved': r => { const p = join(r, T, 'preserve', 'dark-view-look.json'); const j = JSON.parse(readFileSync(p, 'utf8')); j.poses.start.labels.pop(); writeFileSync(p, JSON.stringify(j)); commit(r, 'tidy the reference'); },
+  'dark-view-look-preserved#site': r => { const p = join(ec(r), `pilot-${B}`, 'look.json'); const j = JSON.parse(readFileSync(p, 'utf8')); j.poses.start.layers.darkfx = { 'stroke:255,0,170': { calls: 1, segs: 11 } }; writeFileSync(p, JSON.stringify(j)); },
+  'pylon-positions-said-estimated': r => w(r, `${T}/pilot-pylons.js`, PYLONS.replace(/, at estimated positions/, '')),
   'drone-labels-stay': r => { writeFileSync(join(ec(r), `pilot-${B}`, 'drawn.json'), JSON.stringify({ 'thorpe-marsh/pylons': 153, 'thorpe-marsh/labels': 0, ground: { 'thorpe-marsh-233m': { dark_fraction: 0.08 } } })); },
 };
 
@@ -115,14 +134,15 @@ for (const v of VACCINES) {
   if (!x) { console.log(`FAIL ${v}: not in the registry`); failed++; continue; }
   if (x.state !== 'immune') { console.log(`FAIL ${v}: expected immune on the clean fixture, got ${x.state}: ${(x.findings || []).join(' | ').slice(0, 300)}`); failed++; }
 }
-for (const v of VACCINES) {
+for (const key of [...VACCINES, ...EXTRA_BREAKS]) {
+  const v = key.split('#')[0];
   const copy = mkdtempSync(join(tmpdir(), 'cvaa-dv-broken-'));
   rmSync(copy, { recursive: true, force: true });
   cpSync(base, copy, { recursive: true });
-  BREAKS[v](copy);
+  BREAKS[key](copy);
   const y = run(copy)[v];
-  if (y && y.state === 'fail' && y.findings.length) console.log(`ok   ${v}: red on the broken copy: ${y.findings[0].slice(0, 150)}`);
-  else { console.log(`FAIL ${v}: expected red on the broken copy, got ${y && y.state}`); failed++; }
+  if (y && y.state === 'fail' && y.findings.length) console.log(`ok   ${key}: red on the broken copy: ${y.findings[0].slice(0, 150)}`);
+  else { console.log(`FAIL ${key}: expected red on the broken copy, got ${y && y.state}`); failed++; }
   rmSync(copy, { recursive: true, force: true });
 }
 rmSync(base, { recursive: true, force: true });

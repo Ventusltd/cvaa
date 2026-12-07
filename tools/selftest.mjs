@@ -233,6 +233,12 @@ const DISEASED = {
   'drone-state-generated': r => { w(r, 'tools/explore/theme/pilot.html', '<p>'); w(r, 'tools/explore/theme/pilot-live.json', '{"generation":"202612070010-bbbbbbb"}'); },
   'preservation-manifest': r => { const e = '_site/explore-code'; w(r, `${e}/pilot-generations.json`, JSON.stringify({ live: '202612070010-bbbbbbb', generations: [{ id: '202612062330-aaaaaaa' }, { id: '202612070010-bbbbbbb' }] })); w(r, `${e}/pilot-202612062330-aaaaaaa/manifest.json`, JSON.stringify({ files: {}, changes: { removed: [] } })); w(r, `${e}/pilot-202612070010-bbbbbbb/manifest.json`, JSON.stringify({ files: {}, changes: { inherits: '202612062330-aaaaaaa', removed: ['pilot-pylons.js'] } })); },
   'rule-filter-empties-real-data': r => { const e = '_site/explore-code'; w(r, `${e}/pilot-generations.json`, JSON.stringify({ live: '202612070010-bbbbbbb', generations: [{ id: '202612062330-aaaaaaa' }, { id: '202612070010-bbbbbbb' }] })); w(r, `${e}/pilot-202612062330-aaaaaaa/drawn.json`, '{"pylons":153}'); w(r, `${e}/pilot-202612070010-bbbbbbb/drawn.json`, '{"pylons":0}'); },
+  // TF20's three (7 December 2026); the shapes are assembled from parts so this file does not carry them itself
+  'terrain-unknown-never-zero': r => w(r, 'mod/walk.js', 'const g = map.queryTerrain' + 'Elevation([1, 2]) ?' + '? 0;\n'),
+  'card-says-not-live': r => { w(r, 'tools/explore/theme/pilot.html', '<p>'); w(r, 'tools/explore/theme/pilot-grid.js', 'function srcLine(k) { return "<p>Source</p>"; }\n'); },
+  'model-provenance-tag': r => w(r, 'mod/model.js', 'push({ kind: "pylon", pr' + 'ov: "real" });\n'),
+  'dark-view-look-preserved': r => w(r, 'tools/explore/theme/pilot.html', '<p>'),
+  'pylon-positions-said-estimated': r => { w(r, 'tools/explore/theme/pilot.html', '<p>'); w(r, 'tools/explore/theme/pilot-pylons.js', 'var LABEL = "Pylons";\nvar NOTE = "Pylons";\n'); },
   'drone-ground-not-black': r => w(r, 'tools/explore/theme/pilot.html', '<p>'),
   'drone-labels-stay': r => { const e = '_site/explore-code'; w(r, `${e}/pilot-generations.json`, JSON.stringify({ live: '202612070010-bbbbbbb', generations: [{ id: '202612062330-aaaaaaa' }, { id: '202612070010-bbbbbbb' }] })); w(r, `${e}/pilot-202612062330-aaaaaaa/drawn.json`, '{"labels":40}'); w(r, `${e}/pilot-202612070010-bbbbbbb/drawn.json`, '{"labels":0}'); },
   // VACCINE-5 lane C4 (6 December 2026). Disease 6: a relay filed, then a second relay of the same minute
