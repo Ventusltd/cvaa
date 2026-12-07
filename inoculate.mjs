@@ -522,6 +522,176 @@ const { taps, liveLines } = (() => {
 })();
 ctx.taps = taps; ctx.liveLines = liveLines;
 
+/* Drone View, the GridAtlas way (GRIDATLAS-WAY.md rules 1 to 8; swarm of 6-7 December 2026, lane IG4, owner addenda 53
+   and 54). Two kinds of target. A cosmic source tree (tools/explore/theme/pilot.html): the pointer
+   tools/explore/theme/pilot-live.json, the pylon module, the state file, and git history of the pointer, the test files,
+   the ratchet files and the pylon code. A built site (a folder holding pilot-generations.json, at its root, under
+   explore-code/ or _site/explore-code/): every generation folder pilot-<YYYYMMDDHHMM>-<sha7>/ and the live copy pilot/,
+   each hashed the way tools/explore/ci/drone_fast.py hashes it (sorted relative paths, each with the SHA-256 of its
+   bytes), so the antibody compares what the deploy recorded with what is there. git runs with argument lists, never a
+   shell. Bounded: 400 MB hashed per site, 4,000 files a generation, 150 test commits, 400 diff lines a commit. Data only;
+   the antibodies open nothing. */
+ctx.droneView = (() => {
+  const T = 'tools/explore/theme';
+  const ex = p => existsSync(join(target, p));
+  const rd = (p, max = 1024 * 1024) => { try { const st = statSync(join(target, p)); if (!st.isFile() || st.size > max) return null; return readFileSync(join(target, p), 'utf8'); } catch { return null; } };
+  const git = (...a) => { try { return execFileSync('git', a, { cwd: target, stdio: 'pipe', maxBuffer: 64 * 1024 * 1024 }).toString(); } catch { return null; } };
+  const tree = ex(`${T}/pilot.html`);
+  const GEN = /^pilot-(\d{12}-[0-9a-f]{7})$/;
+  // ---- built sites
+  const sites = [];
+  let hashBudget = 400 * 1024 * 1024, hashTruncated = false;
+  const cmpParts = (a, b) => { const A = a.split('/'), B = b.split('/'); for (let i = 0; i < Math.min(A.length, B.length); i++) if (A[i] !== B[i]) return A[i] < B[i] ? -1 : 1; return A.length - B.length; };
+  const digestOf = (dir, perFile) => {
+    const files = [];
+    const walk = rel => { let es; try { es = readdirSync(join(dir, rel || '.')); } catch { return; } for (const f of es) { const r = rel ? `${rel}/${f}` : f; let st; try { st = statSync(join(dir, r)); } catch { continue; } if (st.isDirectory()) walk(r); else if (st.isFile()) files.push([r, st.size]); if (files.length > 4000) return; } };
+    walk('');
+    if (files.length > 4000) return { digest: null, files: files.length, why: 'over 4,000 files' };
+    files.sort((x, y) => cmpParts(x[0], y[0]));
+    const h = createHash('sha256');
+    for (const [r, size] of files) {
+      if ((hashBudget -= size) < 0) { hashTruncated = true; return { digest: null, files: files.length, why: 'hash budget spent' }; }
+      const fh = createHash('sha256').update(readFileSync(join(dir, r))).digest('hex');
+      if (perFile) perFile[r] = fh;
+      h.update(r + '\0' + fh + '\n');
+    }
+    return { digest: h.digest('hex'), files: files.length };
+  };
+  const peek = (dir, perFile) => {
+    let buildSha = null, absLive = 0, hasIndex = false, manifest = null, drawn = null;
+    // GV1's seal (drone_seal.py): manifest.json, written once at publication: every file's SHA-256, the modules, the
+    // preservation record (changes: inherits, inherited, changed, added, removed), and optional drawn counts.
+    try {
+      const raw = readFileSync(join(dir, 'manifest.json'));
+      if (raw.length <= 4 * 1024 * 1024) {
+        const m = JSON.parse(raw.toString('utf8')); const want = m.files || {};
+        const bad = Object.keys(want).filter(f => f !== 'manifest.json' && perFile && perFile[f] !== want[f]).slice(0, 20);
+        const unlisted = perFile ? Object.keys(perFile).filter(f => f !== 'manifest.json' && !(f in want)).slice(0, 20) : [];
+        const ch = m.changes || {};
+        manifest = { sha256: createHash('sha256').update(raw).digest('hex'), generation: m.generation || null, files: Object.keys(want).length, bad, unlisted,
+          cartridges: Object.fromEntries((m.cartridges || []).map(c => [c.file, c.sha256])),
+          changes: { inherits: ch.inherits ?? null, removed: ch.removed || [], rulings: ch.rulings || ch.removed_rulings || {} },
+          drawn: m.drawn || null };
+      }
+    } catch {}
+    try { drawn = JSON.parse(readFileSync(join(dir, 'drawn.json'), 'utf8')); } catch {}
+    try { buildSha = JSON.parse(readFileSync(join(dir, 'build.json'), 'utf8')).sha || null; } catch {}
+    try { const html = readFileSync(join(dir, 'index.html'), 'utf8'); hasIndex = true; absLive = (html.match(/(?:["'(]\/explore-code\/pilot\/|["'(]\.\.\/pilot\/)/g) || []).length; } catch {}
+    return { buildSha, hasIndex, absLive, manifest, drawn: drawn || (manifest && manifest.drawn) || null };
+  };
+  for (const root of ['', 'explore-code', '_site/explore-code', 'site/explore-code', '_site', 'site']) {
+    const base = root ? join(target, root) : target;
+    if (!existsSync(join(base, 'pilot-generations.json'))) continue;
+    const s = { root: root || '.', index: null, error: null, folders: {}, pilot: null };
+    try { const j = JSON.parse(readFileSync(join(base, 'pilot-generations.json'), 'utf8')); s.index = { schema: j.schema || null, live: j.live || null, preview: j.preview || null, gens: (j.generations || []).map(g => ({ id: g.id, sha: g.sha || null, digest: g.digest || null })) }; }
+    catch (e) { s.error = `pilot-generations.json does not parse: ${String(e.message).slice(0, 120)}`; }
+    let es = []; try { es = readdirSync(base); } catch {}
+    for (const f of es.sort()) { const m = f.match(GEN); if (!m) continue; let st; try { st = statSync(join(base, f)); } catch { continue; } if (!st.isDirectory()) continue; const pf = {}; s.folders[m[1]] = { ...digestOf(join(base, f), pf), ...peek(join(base, f), pf) }; }
+    if (existsSync(join(base, 'pilot'))) { const pf = {}; s.pilot = { ...digestOf(join(base, 'pilot'), pf), ...peek(join(base, 'pilot'), pf) }; }
+    sites.push(s);
+  }
+  if (!tree && !sites.length) return null;
+  // ---- the pointer
+  let pointer = null;
+  if (ex(`${T}/pilot-live.json`)) {
+    const raw = rd(`${T}/pilot-live.json`, 256 * 1024);
+    try { const j = JSON.parse(raw); pointer = { generation: j.generation ?? null, previous: j.previous_generation ?? j.previous ?? null, manifest_sha256: j.manifest_sha256 ?? null,
+      cartridges: Object.fromEntries(Object.entries(j.cartridges || {}).map(([f, c]) => [f, c && c.sha256 || null])), error: null }; }
+    catch (e) { pointer = { generation: null, previous: null, manifest_sha256: null, cartridges: {}, error: `does not parse: ${String(e && e.message).slice(0, 120)}` }; }
+  }
+  const out = { tree, sites, hashTruncated, pointer, pointerCommits: [], testCommits: [], ratchets: [], pylons: null, pylonHistory: [], labelHistory: [], state: [], gitAvailable: false };
+  if (!tree) return out;
+  // ---- the pylon art (N4's module: the lattice and attach tables carried from pilot.js, the September art)
+  const pj = rd(`${T}/pilot-pylons.js`, 2 * 1024 * 1024);
+  const html = rd(`${T}/pilot.html`) || '', inject = rd(`${T}/inject.py`) || '', need = rd(`${T}/pilot-need.js`) || '';
+  out.pylons = pj === null ? { present: false } : {
+    present: true, bytes: Buffer.byteLength(pj),
+    loaded: /pilot-pylons\.js/.test(html) || /['"]pylons['"]/.test(inject) || /pilot-pylons/.test(need),
+    lattice: /function\s+lattice\s*\(/.test(pj), attach: /function\s+attach\s*\(/.test(pj),
+    latticeDrawn: /lattice\s*\(\s*\w+\s*\)\s*\.\s*forEach/.test(pj), api: /PILOT\.pylons|P\.pylons\s*=/.test(pj),
+  };
+  // ---- a state file an agent reads (rule 8)
+  for (const p of [`${T}/pilot-state.md`, `${T}/DRONE-VIEW-STATE.md`, `${T}/STATE.md`, 'tools/explore/DRONE-VIEW-STATE.md']) { const t = rd(p, 256 * 1024); if (t !== null) out.state.push({ path: p, head: t.slice(0, 4000) }); }
+  // ---- history
+  if (git('rev-parse', '--is-inside-work-tree') === null) return out;
+  out.gitAvailable = true;
+  const show = sha => (git('show', '--name-only', '--format=', sha) || '').split('\n').filter(Boolean);
+  for (const l of (git('log', '-100', '--format=%H%x09%s', '--', `${T}/pilot-live.json`) || '').split('\n').filter(Boolean)) {
+    const [sha, subject] = l.split('\t'); let generation = null;
+    try { generation = JSON.parse(git('show', `${sha}:${T}/pilot-live.json`) || 'null')?.generation ?? null; } catch {}
+    out.pointerCommits.push({ sha, subject, generation, body: (git('log', '-1', '--format=%b', sha) || '').slice(0, 2000), files: show(sha).slice(0, 200) });
+  }
+  const TESTSPEC = [':(glob)tools/explore/**/test_*.py', ':(glob)tools/explore/**/test_*.mjs', ':(glob)tools/explore/**/test_*.js'];
+  for (const l of (git('log', '-150', '--no-merges', '--format=%H%x09%s', '--', ...TESTSPEC) || '').split('\n').filter(Boolean)) {
+    const [sha, subject] = l.split('\t');
+    const d = git('show', '--no-color', '-U0', '--format=', sha, '--', ...TESTSPEC) || '';
+    const files = []; let cur = null, n = 0;
+    for (const line of d.split('\n')) {
+      if (line.startsWith('+++ ')) { cur = line.startsWith('+++ b/') ? { path: line.slice(6), added: [], removed: [] } : null; if (cur) files.push(cur); continue; }
+      if (!cur || line.startsWith('--- ') || line.startsWith('@@')) continue;
+      if (++n > 400) break;
+      if (line[0] === '+') cur.added.push(line.slice(1, 300)); else if (line[0] === '-') cur.removed.push(line.slice(1, 300));
+    }
+    out.testCommits.push({ sha, subject, files });
+  }
+  // ratchet files: a count may only fall (ci.sh's baselines)
+  for (const p of [`${T}/ci_cvaa_baseline.tsv`, `${T}/ci_baseline.txt`]) {
+    const shas = (git('log', '-60', '--format=%H%x09%s', '--', p) || '').split('\n').filter(Boolean).reverse();
+    const versions = [];
+    for (const l of shas) {
+      const [sha, subject] = l.split('\t'); const t = git('show', `${sha}:${p}`); if (t === null) continue;
+      const counts = {}; let lines = 0;
+      for (const row of t.split('\n')) { if (!row.trim() || row.startsWith('#')) continue; lines++; const f = row.split('\t'); if (f.length >= 2 && /^\d+$/.test(f[1])) counts[f[0]] = Number(f[1]); }
+      versions.push({ sha, subject, counts, lines, tsv: p.endsWith('.tsv') });
+    }
+    if (versions.length) out.ratchets.push({ path: p, versions });
+  }
+  // pylon code taken away: lines naming the art (lattice, crossarm, tower, pylon) removed net, per commit
+  const ART = /lattice|crossarm|cross-arm|\btowers?\b|\bpylons?\b|\bsag\b/i;
+  for (const l of (git('log', '-200', '--no-merges', '--format=%H%x09%s', '--', `${T}/pilot-pylons.js`, `${T}/pilot-lines3d.js`, `${T}/pilot.js`) || '').split('\n').filter(Boolean)) {
+    const [sha, subject] = l.split('\t');
+    const d = git('show', '--no-color', '-U0', '--format=', sha, '--', `${T}/pilot-pylons.js`, `${T}/pilot-lines3d.js`, `${T}/pilot.js`) || '';
+    let removed = 0, added = 0;
+    const inC = { '-': false, '+': false };   // inside a block comment, tracked separately for the old and the new side
+    const CODE = /[=;{}]|\bfunction\b|\breturn\b|\bvar\b|\blet\b|\bconst\b/;
+    for (const line of d.split('\n')) {
+      if (line.startsWith('+++') || line.startsWith('---')) continue;
+      if (line.startsWith('@@')) { inC['-'] = inC['+'] = false; continue; }
+      const side = line[0]; if (side !== '-' && side !== '+') continue;
+      const body = line.slice(1).trim(); if (!body) continue;
+      if (inC[side]) { if (body.includes('*/')) inC[side] = false; continue; }
+      if (body.startsWith('/*')) { if (!body.includes('*/')) inC[side] = true; continue; }
+      if (/^(\/\/|\*)/.test(body) || !CODE.test(body.replace(/\/\/.*$/, ''))) continue;   // code lines only, not comments or prose
+      if (!ART.test(body.replace(/\/\/.*$/, ''))) continue;
+      if (side === '-') removed++; else added++;
+    }
+    if (removed >= 25 && removed - added >= 10) out.pylonHistory.push({ sha, subject, removed, added });
+  }
+  // labels taken away (owner addendum 59: "labels stay"): the same count over every Drone View module, for code lines
+  // that make or place a label (label, caption, title text, fillText, the honesty words measured / LiDAR / procedural)
+  out.labelHistory = [];
+  const LBL = /label|caption|fillText|strokeText|\bmeasured\b|lidar-derived|\bprocedural\b|\bestimated\b/i, CODE2 = /[=;{}]|\bfunction\b|\breturn\b|\bvar\b|\blet\b|\bconst\b/;
+  const LSPEC = [':(glob)tools/explore/theme/pilot*.js', ':(glob)tools/explore/theme/*engine*.mjs'];
+  for (const l of (git('log', '-200', '--no-merges', '--format=%H%x09%s', '--', ...LSPEC) || '').split('\n').filter(Boolean)) {
+    const [sha, subject] = l.split('\t');
+    const d = git('show', '--no-color', '-U0', '--format=', sha, '--', ...LSPEC) || '';
+    let removed = 0, added = 0; const inC = { '-': false, '+': false };
+    for (const line of d.split('\n')) {
+      if (line.startsWith('+++') || line.startsWith('---')) continue;
+      if (line.startsWith('@@')) { inC['-'] = inC['+'] = false; continue; }
+      const side = line[0]; if (side !== '-' && side !== '+') continue;
+      const body = line.slice(1).trim(); if (!body) continue;
+      if (inC[side]) { if (body.includes('*/')) inC[side] = false; continue; }
+      if (body.startsWith('/*')) { if (!body.includes('*/')) inC[side] = true; continue; }
+      const code = body.replace(/\/\/.*$/, '');
+      if (/^(\/\/|\*)/.test(body) || !CODE2.test(code) || !LBL.test(code)) continue;
+      if (side === '-') removed++; else added++;
+    }
+    if (removed >= 25 && removed - added >= 15) out.labelHistory.push({ sha, subject, removed, added });
+  }
+  return out;
+})();
+
 // ---- 3. run each antibody in a child process: Node permission model (no fs, no child_process),
 //         inside a network namespace when unshare is available (no sockets), 5 s cap, empty env ----
 import { spawn, spawnSync } from 'node:child_process';

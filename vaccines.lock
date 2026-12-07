@@ -66,5 +66,18 @@
   "202612062132-nearest-tap-wins-across-layers.md": "a43917bd4300c053f33e6bc95fd132aaff50af2b14ff03a0033e9e6226f7deee",
   "202612062133-live-names-the-generation.md": "c93d1dc5c596a1ff3c7c906ce6a68096f806cbeace9aeca5b36cd0a68eb6b799",
   "202612062140-wrapper-exits-with-test-status.md": "22b93cc4886fc2ca10d3d24dd64c60c857d9375bf147cbea3321800d26ea1165",
-  "202612062141-browser-suite-only-through-queue.md": "3e72a6b7597d51cdf6c48e0a6849d55e959c52b74b9c22832bc75a22ce8c0709"
+  "202612062141-browser-suite-only-through-queue.md": "3e72a6b7597d51cdf6c48e0a6849d55e959c52b74b9c22832bc75a22ce8c0709",
+  "202612070030-drone-live-equals-pointer.md": "451e5fddea484aa991caa088ea7225a7ecda2281e3160b74e4334e817f295216",
+  "202612070031-drone-generations-immutable.md": "88510b5a77dfac2bc99c4328c20e9bc617c1848cb1946e8e7f03ccf452c7f0c4",
+  "202612070032-drone-rollback-is-a-pointer-move.md": "eee806daede692d626fb6b646ae02fc04cf3d8c758790715364700f50bc2db92",
+  "202612070033-drone-gate-before-deploy.md": "bcb8b4748650bf6b8637d856c01d25222607c669976f39fa7d9e44afe6a23e10",
+  "202612070034-drone-no-test-weakened.md": "11b321285c122814bdf93853ae3762828efd125bbb8792f42e485d2e830e7ec6",
+  "202612070035-drone-pylon-art-preserved.md": "3624757dd30ff62f47802c224c6d9775420f768fab4316d2435837b30e4c3b4d",
+  "202612070036-drone-phone-proof-two-engines.md": "6e20ae515ac6def883305ce557ff6de3a2320ae3e01ca420f544d97a2e9fe1bf",
+  "202612070037-drone-preview-boots-from-own-link.md": "ef0a10a8239803836e291a5d08d788ed41a7035070f75ac6e6831bde92e87bd0",
+  "202612070038-drone-state-generated.md": "dd7b765f6e013259ec14cfd650b29e9a2eb2264747dba0f182710981b7c4b181",
+  "202612070039-preservation-manifest.md": "57a0aaf408b4b1a440d9e97230a8ed89a0dcafe156ade3d761ad54848dca334d",
+  "202612070040-rule-filter-empties-real-data.md": "728078f58cc31da187ef79f390e1e1176308679c21acf1157ea4e2c94948f678",
+  "202612070041-drone-ground-not-black.md": "eef9e92324d4445616c2c87c23e58dec628acc972eca3ea89919f10768f9972e",
+  "202612070042-drone-labels-stay.md": "0049000c05d473df8d634c3a5a85aecb8f95fd9e6697da4a3f8818ec54ff047e"
 }
