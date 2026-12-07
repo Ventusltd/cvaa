@@ -220,7 +220,11 @@ function buildContext(root) {
     const HOME_A = /[A-Za-z]:[\\/](?:Users|users|USERS|home|Home)[\\/][^\\/\r\n\s"'<>|)\]]+/;
     const HOME_B = /(?:^|[\s"'(=:,[])\/(?:home|Users)\/[^\/\r\n\s"'<>|)\]]+\//;
     const sources = {}; const leaks = [];
-    let scanned = 0, oversize = 0, budget = 4 * 1024 * 1024, files = 0, leakFiles = 0, truncated = false;
+    // 16 MiB, not 4 (7 December 2026): cosmic carries 6.65 MiB of code and text in 605 files, and at 4 MiB the read stopped
+    // inside tools/explore/theme/, so unknown-never-zero-in-code and the trillion loop skipped about 2.65 MiB (115 files)
+    // without saying so whenever they had findings elsewhere; any growth earlier in the walk (a workflow step) pushed more
+    // files out. Coverage must not fall silently. Past 16 MiB the trillion loop's D0 line still says the read was cut.
+    let scanned = 0, oversize = 0, budget = 16 * 1024 * 1024, files = 0, leakFiles = 0, truncated = false;
     const walk = dir => {
       let entries; try { entries = readdirSync(join(root, dir || '.')); } catch { return; }
       for (const f of entries.sort()) {
