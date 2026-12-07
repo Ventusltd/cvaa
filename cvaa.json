@@ -7,6 +7,18 @@
       "recorded": "202608301940",
       "corrected": "202608301620",
       "reason": "The immutable subject is 200 minutes ahead of the Git UTC author timestamp. The correct minute is 16:20 on 30 August 2026."
+    },
+    {
+      "sha": "ece1a27c5b51ec156c3aa2eefd6b457f86f065b7",
+      "recorded": "202612062121",
+      "corrected": "202612062138",
+      "reason": "The immutable subject is 17 minutes behind the Git UTC author timestamp (folded into main by #11). The correct minute is 21:38 on 6 December 2026."
+    },
+    {
+      "sha": "1e9dd7a7f7e3bbfe10b8b6245eff38b5bdb5c264",
+      "recorded": "202612062133",
+      "corrected": "202612062151",
+      "reason": "The immutable subject is 18 minutes behind the Git UTC author timestamp (folded into main by #11). The correct minute is 21:51 on 6 December 2026."
     }
   ]
 }

@@ -220,6 +220,27 @@ const DISEASED = {
   'nearest-tap-wins-across-layers': r => w(r, 'tools/explore/theme/pilot.js', 'function tapAt(sx, sy) {\n  for (var i = layers.length - 1; i >= 0; i--) {\n    var l = layers[i], r = null; if (l.visible === false || !l.pick) continue;\n    r = l.' + 'pick(sx, sy, view);\n    if (r) { showCard(r); return; }\n  }\n}\n'),
   // The 20,000 words' label on a preview-only GridAtlas feature.
   'live-names-the-generation': r => w(r, 'SESSIONS/s/SWARM/reports/W4.md', '# W4\nGridAtlas reads SATNAV, GRID, SUBS, LAYERS: exists (live) (GA atlas/modules/g204-compact-dock.js).\n'),
+  // Drone View, the GridAtlas way (GRIDATLAS-WAY.md rules 1 to 8; IG4, owner addendum 54). Each seed is one break;
+  // tools/drone-view.test.mjs proves the same eleven immune on a whole clean Drone View tree and site.
+  'drone-live-equals-pointer': r => w(r, '_site/explore-code/pilot-generations.json', JSON.stringify({ live: '202612070010-bbbbbbb', generations: [{ id: '202612070010-bbbbbbb', sha: 'b'.repeat(40), digest: '0'.repeat(64) }] })),
+  'drone-generations-immutable': r => { w(r, '_site/explore-code/pilot-generations.json', JSON.stringify({ live: '202612070010-bbbbbbb', generations: [{ id: '202612062330-aaaaaaa', digest: '0'.repeat(64) }, { id: '202612070010-bbbbbbb', digest: '0'.repeat(64) }] })); w(r, '_site/explore-code/pilot-202612070010-bbbbbbb/index.html', 'x'); },
+  'drone-rollback-is-a-pointer-move': r => { w(r, 'tools/explore/theme/pilot.html', '<p>'); w(r, 'tools/explore/theme/pilot-live.json', '{"generation":"202612070010-bbbbbbb"}'); gitify(r); w(r, 'tools/explore/theme/pilot-live.json', '{"generation":"202612062330-aaaaaaa"}'); w(r, 'tools/explore/theme/pilot.html', '<p>changed with the pointer'); execSync('git add . && git commit -q -m "202612070011: roll back and change code"', { cwd: r, stdio: 'pipe' }); },
+  'drone-gate-before-deploy': r => { w(r, 'tools/explore/theme/pilot.html', '<p>'); w(r, '.github/workflows/site.yml', 'on: push\njobs:\n  build:\n    steps:\n      - run: echo build\n  deploy:\n    needs: build\n    steps:\n      - uses: actions/deploy-pages@v4\n'); },
+  'drone-no-test-weakened': r => { w(r, 'tools/explore/theme/pilot.html', '<p>'); w(r, 'tools/explore/theme/test_pilot_x.py', 'def test_x():\n    assert n >= 120\n'); gitify(r); w(r, 'tools/explore/theme/test_pilot_x.py', 'def test_x():\n    assert n >= 10\n'); execSync('git add . && git commit -q -m "202612070012: make it pass"', { cwd: r, stdio: 'pipe' }); },
+  'drone-pylon-art-preserved': r => w(r, 'tools/explore/theme/pilot.html', '<script src="pilot.js"></script>'),
+  'drone-phone-proof-two-engines': r => w(r, 'tools/explore/theme/pilot.html', '<p>'),
+  'drone-preview-boots-from-own-link': r => { w(r, '_site/explore-code/pilot-generations.json', JSON.stringify({ live: '202612070010-bbbbbbb', generations: [{ id: '202612070010-bbbbbbb' }] })); w(r, '_site/explore-code/pilot-202612070010-bbbbbbb/pilot.js', 'x'); },
+  'drone-state-generated': r => { w(r, 'tools/explore/theme/pilot.html', '<p>'); w(r, 'tools/explore/theme/pilot-live.json', '{"generation":"202612070010-bbbbbbb"}'); },
+  'preservation-manifest': r => { const e = '_site/explore-code'; w(r, `${e}/pilot-generations.json`, JSON.stringify({ live: '202612070010-bbbbbbb', generations: [{ id: '202612062330-aaaaaaa' }, { id: '202612070010-bbbbbbb' }] })); w(r, `${e}/pilot-202612062330-aaaaaaa/manifest.json`, JSON.stringify({ files: {}, changes: { removed: [] } })); w(r, `${e}/pilot-202612070010-bbbbbbb/manifest.json`, JSON.stringify({ files: {}, changes: { inherits: '202612062330-aaaaaaa', removed: ['pilot-pylons.js'] } })); },
+  'rule-filter-empties-real-data': r => { const e = '_site/explore-code'; w(r, `${e}/pilot-generations.json`, JSON.stringify({ live: '202612070010-bbbbbbb', generations: [{ id: '202612062330-aaaaaaa' }, { id: '202612070010-bbbbbbb' }] })); w(r, `${e}/pilot-202612062330-aaaaaaa/drawn.json`, '{"pylons":153}'); w(r, `${e}/pilot-202612070010-bbbbbbb/drawn.json`, '{"pylons":0}'); },
+  // TF20's three (7 December 2026); the shapes are assembled from parts so this file does not carry them itself
+  'terrain-unknown-never-zero': r => w(r, 'mod/walk.js', 'const g = map.queryTerrain' + 'Elevation([1, 2]) ?' + '? 0;\n'),
+  'card-says-not-live': r => { w(r, 'tools/explore/theme/pilot.html', '<p>'); w(r, 'tools/explore/theme/pilot-grid.js', 'function srcLine(k) { return "<p>Source</p>"; }\n'); },
+  'model-provenance-tag': r => w(r, 'mod/model.js', 'push({ kind: "pylon", pr' + 'ov: "real" });\n'),
+  'dark-view-look-preserved': r => w(r, 'tools/explore/theme/pilot.html', '<p>'),
+  'pylon-positions-said-estimated': r => { w(r, 'tools/explore/theme/pilot.html', '<p>'); w(r, 'tools/explore/theme/pilot-pylons.js', 'var LABEL = "Pylons";\nvar NOTE = "Pylons";\n'); },
+  'drone-ground-not-black': r => w(r, 'tools/explore/theme/pilot.html', '<p>'),
+  'drone-labels-stay': r => { const e = '_site/explore-code'; w(r, `${e}/pilot-generations.json`, JSON.stringify({ live: '202612070010-bbbbbbb', generations: [{ id: '202612062330-aaaaaaa' }, { id: '202612070010-bbbbbbb' }] })); w(r, `${e}/pilot-202612062330-aaaaaaa/drawn.json`, '{"labels":40}'); w(r, `${e}/pilot-202612070010-bbbbbbb/drawn.json`, '{"labels":0}'); },
   // VACCINE-5 lane C4 (6 December 2026). Disease 6: a relay filed, then a second relay of the same minute
   // written over it under the same name, and the first text kept nowhere. History-level, so the fixture is a
   // real commit graph.
