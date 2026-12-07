@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           node inoculate.mjs . --no-write | tee /tmp/inoculate.log
-          test "$(tail -n 1 /tmp/inoculate.log)" = 'no findings, but 5 rule(s) were not evaluated; immunity is not established'
+          test "$(tail -n 1 /tmp/inoculate.log)" = 'no findings, but 38 rule(s) were not evaluated; immunity is not established'
 
       - name: The JSON run record agrees with the registry on disk
         run: |
@@ -58,7 +58,49 @@ jobs:
           if (run.shallow !== false || run.context?.commit_count < 2) throw new Error('history context is incomplete');
           if (run.findings !== 0) throw new Error(`registry has ${run.findings} finding(s)`);
           const skipped = run.results.filter(result => result.state === 'skipped').map(result => result.vaccine);
-          if (JSON.stringify(skipped) !== JSON.stringify(['dead-ends-explained', 'quantum-star-protocol', 'cells-compute-or-say-programmable', 'gpu-reuse-before-new-infrastructure', 'kuiper-belt-no-private-names'])) throw new Error(`unexpected non-evaluated rules: ${skipped.join(', ')}`);
+          const expectedSkipped = [
+            'dead-ends-explained',
+            'quantum-star-protocol',
+            'cells-compute-or-say-programmable',
+            'gpu-reuse-before-new-infrastructure',
+            'kuiper-belt-no-private-names',
+            'brief-in-repo-before-spawn',
+            'handback-has-two-anchors',
+            'decision-is-a-dated-signed-record',
+            'continuity-first-2048',
+            'one-committer-per-tree',
+            'no-tmp-as-evidence',
+            'working-tree-is-not-memory',
+            'grid-first-for-agents',
+            'live-means-read-back',
+            'unknown-never-zero-in-records',
+            'self-grading-check',
+            'ready-applies-on-head',
+            'order-never-overwritten',
+            'nearest-tap-wins-across-layers',
+            'wrapper-exits-with-test-status',
+            'browser-suite-only-through-queue',
+            'drone-live-equals-pointer',
+            'drone-generations-immutable',
+            'drone-rollback-is-a-pointer-move',
+            'drone-gate-before-deploy',
+            'drone-no-test-weakened',
+            'drone-pylon-art-preserved',
+            'drone-phone-proof-two-engines',
+            'drone-preview-boots-from-own-link',
+            'drone-state-generated',
+            'preservation-manifest',
+            'rule-filter-empties-real-data',
+            'drone-ground-not-black',
+            'drone-labels-stay',
+            'card-says-not-live',
+            'model-provenance-tag',
+            'dark-view-look-preserved',
+            'pylon-positions-said-estimated',
+          ];
+          if (JSON.stringify([...skipped].sort()) !== JSON.stringify([...expectedSkipped].sort())) throw new Error(`unexpected non-evaluated rules: ${skipped.join(', ')}`);
+          if (run.results.some(result => result.state === 'skipped' && !result.skipped?.trim())) throw new Error('non-evaluated rule without reason');
+          if (run.results.some(result => result.state !== 'skipped' && (result.state !== 'immune' || result.findings.length !== 0))) throw new Error('evaluated rule has not passed cleanly');
           const active = fs.readdirSync('vaccines').filter(f => f.endsWith('.md'))
             .filter(f => !/^superseded_by:/m.test(fs.readFileSync(`vaccines/${f}`, 'utf8'))).length;
           if (run.results.length !== active) throw new Error(`expected ${active} active results (vaccines on file minus superseded), got ${run.results.length}`);
