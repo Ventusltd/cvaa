@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           node inoculate.mjs . --no-write | tee /tmp/inoculate.log
-          test "$(tail -n 1 /tmp/inoculate.log)" = 'no findings, but 38 rule(s) were not evaluated; immunity is not established'
+          test "$(tail -n 1 /tmp/inoculate.log)" = 'no findings, but 39 rule(s) were not evaluated; immunity is not established'
 
       - name: The JSON run record agrees with the registry on disk
         run: |
@@ -97,6 +97,7 @@ jobs:
             'model-provenance-tag',
             'dark-view-look-preserved',
             'pylon-positions-said-estimated',
+            'static-federation-file-discipline',
           ];
           if (JSON.stringify([...skipped].sort()) !== JSON.stringify([...expectedSkipped].sort())) throw new Error(`unexpected non-evaluated rules: ${skipped.join(', ')}`);
           if (run.results.some(result => result.state === 'skipped' && !result.skipped?.trim())) throw new Error('non-evaluated rule without reason');

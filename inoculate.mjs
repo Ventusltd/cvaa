@@ -3,7 +3,7 @@
 // Runs every vaccine in vaccines/ in timestamp order against a target repo.
 // Usage: node inoculate.mjs <repo-path> [--sarif out.sarif] [--no-lock]
 // Exit 1 on any finding or any malformed vaccine (fail closed). Exit 0 only when immune.
-import { readdirSync, readFileSync, existsSync, statSync, writeFileSync, appendFileSync, renameSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync, statSync, lstatSync, writeFileSync, appendFileSync, renameSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync, execFileSync } from 'node:child_process';
@@ -489,6 +489,16 @@ ctx.timing = (() => {
 const existsList = new Set(); // antibodies get an exists() built from a snapshot, not the fs
 const snapshot = (function walk(dir, prefix = '') { for (const f of readdirSync(dir)) { if (f === '.git' || f === 'node_modules') continue; const p = join(dir, f); const rel = prefix + f; existsList.add(rel); if (statSync(p).isDirectory()) walk(p, rel + '/'); } return existsList; })(target);
 ctx.paths = [...snapshot];
+// Only scoped federation consumers need this data-only metadata. No Parquet body reads.
+if (ctx.paths.includes('config/national-roads-federation-plan.json') || ctx.controlContracts.some(c => c.file === 'static-federation.json')) {
+  const local = ctx.paths.filter(p => p.endsWith('.parquet'));
+  const files = []; let complete = local.length <= 200000;
+  if (complete) for (const path of local) {
+    try { const st = lstatSync(join(target, path)); files.push({path, bytes: st.size, regular: st.isFile()}); }
+    catch { complete = false; }
+  }
+  ctx.federationFiles = {complete, files};
+}
 /* Taps and live claims (nearest-tap-wins-across-layers, live-names-the-generation; VACCINE-5 lane C5, 6 December
    2026). One bounded walk, any depth, because the repo-wide `loops` budget is spent before tools/explore/theme/ in a
    cosmic tree and before SESSIONS/<session>/<swarm>/reports/ in the link repository. taps: the whole text of every
