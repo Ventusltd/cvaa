@@ -47,6 +47,7 @@ const CLEAN = root => {
   }));
 };
 const DISEASED = {
+  'static-federation-file-discipline': r => w(r, '.cvaa/contracts/static-federation.json', '{}'),
   'legal-evidence-screening': root => {
     const document = legalFixture();
     document.claim.actor = 'synthetic developer without recorded authority';
@@ -296,6 +297,7 @@ const DISEASED = {
 execSync(`node ${join(here, 'tools', 'grid-first-critical-path.test.mjs')}`, { stdio: 'inherit' });
 execSync(`node ${join(here, 'tools', 'generation-correction.test.mjs')}`, { stdio: 'inherit' });
 execSync(`node ${join(here, 'tools', 'gpu-reuse.test.mjs')}`, { stdio: 'inherit' });
+execSync(`node ${join(here, 'tools', 'static-federation.test.mjs')}`, { stdio: 'inherit' });
 let failed = 0;
 const registryNames = readdirSync(join(here, 'vaccines')).filter(file => file.endsWith('.md')).map(file => file.replace(/^\d{12}-/, '').replace(/\.md$/, ''));
 for (const name of registryNames) if (!(name in DISEASED)) { console.error(`selftest fixture missing for ${name}`); failed++; }
