@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { DISEASED_CC001, HEALTHY_CC001 } from './fixtures/cc001-20261212.mjs';
 const here = dirname(dirname(fileURLToPath(import.meta.url)));
 const w = (root, p, s) => { mkdirSync(join(root, p, '..'), { recursive: true }); writeFileSync(join(root, p), s); };
 const OID = '0'.repeat(40);
@@ -293,6 +294,8 @@ const DISEASED = {
     w(r, 'NOTES.txt', 'artefacts live at ' + ['C', ':', '\\', 'Users', '\\', 'someone', '\\', 'repo'].join('') + '\n');
   },
 };
+// CC-001 / Course of Time vaccines (12 December 2026): seeds write through w into a CLEAN root.
+for (const [name, seed] of Object.entries(DISEASED_CC001)) DISEASED[name] = root => seed((p, text) => w(root, p, text));
 execSync(`node ${join(here, 'tools', 'grid-first-critical-path.test.mjs')}`, { stdio: 'inherit' });
 execSync(`node ${join(here, 'tools', 'generation-correction.test.mjs')}`, { stdio: 'inherit' });
 execSync(`node ${join(here, 'tools', 'gpu-reuse.test.mjs')}`, { stdio: 'inherit' });
@@ -345,6 +348,15 @@ for (const [name, seed] of Object.entries(DISEASED)) {
   const fired = new RegExp(`^(FAIL|WARN)\\s+${name}`, 'm').test(out);
   console.log(`${fired ? 'fires ' : 'SILENT'} ${name}`);
   if (!fired) failed++;
+  rmSync(root, { recursive: true, force: true });
+}
+// CC-001 vaccines stay silent on the healthy form of the same code (the fix that was made).
+for (const [name, seed] of Object.entries(HEALTHY_CC001)) {
+  const root = mkdtempSync(join(tmpdir(), `cvaa-healthy-${name}-`)); CLEAN(root); seed((p, text) => w(root, p, text));
+  const out = run(root);
+  const ok = new RegExp(`^(immune|skip)\\s+${name}`, 'm').test(out);
+  console.log(`${ok ? 'silent' : 'FIRES '} ${name} (healthy)`);
+  if (!ok) failed++;
   rmSync(root, { recursive: true, force: true });
 }
 // A vaccine with nine doses is nine rules, and a rule nothing exercises is a decoration - the
