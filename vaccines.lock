@@ -84,5 +84,13 @@
   "202612070044-card-says-not-live.md": "c1883d04b3d4885cfcbf96104699c0deccba24e73d6762e44213678b538dd4f2",
   "202612070045-model-provenance-tag.md": "40af6800dab26a97aa516ee6a7e9a2bcbe7133a02af431981e77b8ddd293b3f5",
   "202612070046-dark-view-look-preserved.md": "0091ed6c73872b8fff8b1048bb0ae5109c26e38d5e74cca169d5939e95edb49e",
-  "202612070047-pylon-positions-said-estimated.md": "d6f5bd95040c9932073349ad70adeaa5762ef979637fcec0cd52f7bc3582f1b2"
+  "202612070047-pylon-positions-said-estimated.md": "d6f5bd95040c9932073349ad70adeaa5762ef979637fcec0cd52f7bc3582f1b2",
+  "202612121620-walking-fixtures-leave-the-happy-path.md": "17d75e45d99f4c33e15d2915711188880ca441a01f064685fc5f5b976d2c52b0",
+  "202612121621-refusal-final-only-by-closed-list.md": "dee67550a79cd5212b8694cfa0230d6f58c55f9424ce55240f4af4d4e053feba",
+  "202612121622-retry-budget-restored-on-success.md": "9dc9a9029cbb6c27167c8b3db562ddf7db8cbb8fbc3d000f3c61588468bfb016",
+  "202612121623-guard-tested-on-the-common-case.md": "6246d9452dc05c61c95644ec4f26e55ff455c529160162f31fc86fac54255fea",
+  "202612121624-each-failure-names-its-cause.md": "5ecf677cbeef2bb2094930465facc8872cc5de00f62b53eba514f5f294899e61",
+  "202612121625-entry-link-follows-the-pointer.md": "08295d2bf482775b936d77e8c17ba376227927ff4d6af51dbd6b148759f92ed6",
+  "202612121626-gate-not-keyed-to-a-branch-name.md": "37056b85186c8494cfb68560b7790c2206bd343abca7f931645f37935ee350fb",
+  "202612121627-remote-module-carries-its-hash.md": "84e766d840e9e70309f0a9fb19abc993a5b6aa8ad8a6b2b96ad84791d089f51f"
 }
